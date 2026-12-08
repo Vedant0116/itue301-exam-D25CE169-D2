@@ -1,13 +1,56 @@
 # SwiftParcel – Courier Booking & Tracking System
 
-ITUE301 AWDF practical exam project.
+ITUE301 AWDF practical exam project (Set A).
+
+| | |
+| --- | --- |
+| **Name** | Vedant Bhatt |
+| **Roll number** | D25CE169 |
+| **Department / Batch** | Computer Engineering (CE) / D2 |
+| **Practical** | ITUE301 – Set A |
+| **Report** | [`D25CE169_SetA_Report.pdf`](D25CE169_SetA_Report.pdf) |
+
+SwiftParcel is a full-stack courier booking and tracking web app. Customers register, log in, book parcels from an origin hub and track their status. A delivery agent moves each parcel through `Booked → In Transit → Out for Delivery → Delivered`, and a customer can cancel a parcel while it is still `Booked`.
+
+## Features
+
+- Customer registration and login with bcrypt-hashed passwords and 1-hour JWT tokens
+- Role-based access with three roles: `customer`, `agent`, `admin`
+- Parcel booking with charges calculated on the backend and a unique tracking ID
+- "My Parcels" list with status filter and a cancel button
+- Agent Panel (lazy-loaded with `React.lazy` + `Suspense`) for status updates
+- Hub list cached in memory for 60 seconds (`X-Cache: MISS / HIT`)
+- Event-driven booking notification (`EventEmitter`, simulated 2 s SMS)
+- Central request logging, validation and error-handling middleware
 
 ## Tech stack
 
-- **Frontend:** React + Vite (`frontend/`)
-- **Backend:** Node.js + Express (`backend/`)
-- **Database:** MongoDB with Mongoose
-- **Authentication:** JWT (`jsonwebtoken`) + password hashing (`bcryptjs`)
+| Layer | Technology |
+| ----- | ---------- |
+| Frontend | React 19, Vite, React Router, Axios, React Context |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB (local, Docker or Atlas) with Mongoose |
+| Authentication | JWT (`jsonwebtoken`), password hashing (`bcryptjs`) |
+| Caching | `node-cache` (in-memory, 60 s TTL) |
+| Events | Node.js `events` module (`EventEmitter`) |
+| Tools | nodemon, Postman / curl, Git and GitHub |
+
+## API endpoints (summary)
+
+Base URL: `http://localhost:5000/api/v1`. "Token" means the header `Authorization: Bearer <token>`.
+
+| # | Method | Endpoint | Access | Purpose |
+| - | ------ | -------- | ------ | ------- |
+| 1 | POST  | `/auth/register`       | Public              | Register a customer |
+| 2 | POST  | `/auth/login`          | Public              | Log in, returns JWT |
+| 3 | POST  | `/parcels`             | Customer (token)    | Book a parcel |
+| 4 | GET   | `/parcels/my`          | Customer (token)    | List my parcels, newest first |
+| 5 | PATCH | `/parcels/:id/cancel`  | Parcel owner (token)| Cancel while `Booked` |
+| 6 | PATCH | `/parcels/:id/status`  | Agent (token)       | Move to the next status |
+| 7 | GET   | `/hubs`                | Public              | List hubs (cached 60 s) |
+| 8 | PATCH | `/hubs/:id`            | Agent (token)       | Update a hub, clears cache |
+
+Extra helper routes: `GET /auth/me` (logged-in user), `GET /parcels` (agent: all parcels, used by the Agent Panel), `GET /parcels/:id` (owner or agent). Full details for each group are in the sections below.
 
 ## Folder structure
 
@@ -346,3 +389,36 @@ With 3 backend instances behind a load balancer, each one has its **own** node-c
 If an agent's PATCH reaches instance 1, only instance 1 clears its cache; instances 2 and 3 keep serving the old hub list (stale data) for up to 60 s.
 An EventEmitter event also stays inside the one process that emitted it, so if that instance crashes or restarts, its pending notifications are lost and other instances cannot pick up the work.
 A shared **Redis** cache gives all instances the same data and one place to invalidate, and a shared **queue** (Redis/BullMQ, RabbitMQ) stores notification jobs safely so any instance can process them and retry on failure.
+
+## Testing
+
+Testing was done by hand with Postman/curl and the browser. There is no automated test script.
+
+| # | Test | Expected result |
+| - | ---- | --------------- |
+| 1 | Register a new customer | 201 + token |
+| 2 | Register the same email again | 409 Conflict |
+| 3 | Login with correct / wrong password | 200 + token / 401 |
+| 4 | Call `/parcels/my` without a token | 401 |
+| 5 | Book 20 kg express from an operational hub | 201, charge ₹675, status `Booked` |
+| 6 | Book from the non-operational Vadodara Hub | 400 |
+| 7 | Book as the agent | 403 |
+| 8 | Agent sets `Booked → Delivered` (skips steps) | 400 |
+| 9 | Agent sets `Booked → In Transit` | 200 |
+| 10 | Customer cancels a parcel that is `In Transit` | 400 |
+| 11 | `GET /hubs` twice within 60 s | `X-Cache: MISS`, then `HIT` |
+| 12 | Agent PATCHes a hub, then `GET /hubs` | `X-Cache: MISS` |
+| 13 | Book a parcel and watch the backend terminal | `[NOTIFY] done` about 2 s after the 201 |
+
+## Screenshots
+
+Screenshots of the Login page, the Home page after login and the Book Parcel page (₹675 charge for 20 kg express) are in section 10.2 of the report (`D25CE169_SetA_Report.pdf`).
+
+## Submission
+
+| Item | Value |
+| ---- | ----- |
+| GitHub repository | https://github.com/Vedant0116/itue301-exam-D25CE169-D2 |
+| Branch | `main` |
+| Final commit SHA | `________________` (fill in after the last merge: `git rev-parse HEAD`) |
+| Report | `D25CE169_SetA_Report.pdf` (repository root) |
