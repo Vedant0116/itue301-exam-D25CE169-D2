@@ -1,5 +1,5 @@
 // Shows the page only if the user is logged in, otherwise sends them to /login.
-// If "role" is given (for example role="agent"), only that role can open the page.
+// If "role" is given (for example role="agent" or role="customer"), only that role can open the page.
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 

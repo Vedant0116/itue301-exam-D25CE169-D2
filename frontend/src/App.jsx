@@ -31,10 +31,11 @@ function App() {
               </ProtectedRoute>
             }
           />
+          {/* Customer only: agents and admins cannot book or have parcels */}
           <Route
             path="/book"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute role="customer">
                 <BookParcelPage />
               </ProtectedRoute>
             }
@@ -42,7 +43,7 @@ function App() {
           <Route
             path="/my-parcels"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute role="customer">
                 <MyParcelsPage />
               </ProtectedRoute>
             }

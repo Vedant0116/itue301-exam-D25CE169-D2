@@ -44,7 +44,7 @@ function AgentPanel() {
       const updated = res.data.parcel;
       // Keep the customer name we already have (the update response only has the id)
       setParcels(
-        parcels.map((p) => (p._id === updated._id ? { ...updated, customer: p.customer } : p))
+        parcels.map((p) => (p._id === updated._id ? { ...updated, customerId: p.customerId } : p))
       );
       setMessage(`${updated.trackingId} is now "${updated.status}"`);
     } catch (err) {
@@ -72,7 +72,7 @@ function AgentPanel() {
             <tr>
               <th>Tracking ID</th>
               <th>Customer</th>
-              <th>To</th>
+              <th>Destination city</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
@@ -83,8 +83,8 @@ function AgentPanel() {
               return (
                 <tr key={parcel._id}>
                   <td>{parcel.trackingId}</td>
-                  <td>{parcel.customer?.name || "-"}</td>
-                  <td>{parcel.receiver.address}</td>
+                  <td>{parcel.customerId?.name || "-"}</td>
+                  <td>{parcel.destinationCity}</td>
                   <td>{parcel.status}</td>
                   <td>
                     {next ? (

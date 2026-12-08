@@ -14,10 +14,10 @@ const personSchema = new mongoose.Schema(
 
 const parcelSchema = new mongoose.Schema(
   {
-    // The customer who booked this parcel (links to the User model)
-    customer: {
+    // The customer who booked this parcel (links to the Customer model)
+    customerId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: "Customer",
       required: true,
     },
     sender: { type: personSchema, required: true },
@@ -52,5 +52,9 @@ const parcelSchema = new mongoose.Schema(
   },
   { timestamps: true } // adds createdAt and updatedAt automatically
 );
+
+// Compound index: makes "my parcels, newest first" fast
+// (find by customerId, sort by createdAt descending)
+parcelSchema.index({ customerId: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Parcel", parcelSchema);

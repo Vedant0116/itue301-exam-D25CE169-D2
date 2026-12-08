@@ -17,12 +17,13 @@ const router = express.Router();
 
 // Every parcel route needs a logged-in user (valid JWT).
 
-// Customer: book a parcel (the form is checked first by validateParcel)
-router.post("/", authGuard, validateParcel, createParcel);
+// Customer only: book a parcel (agents and admins get 403).
+// The form is checked by validateParcel after the role check.
+router.post("/", authGuard, authorize("customer"), validateParcel, createParcel);
 
-// Customer: list my own parcels.
+// Customer only: list my own parcels (agents and admins get 403).
 // "/my" must come BEFORE "/:id", otherwise Express would treat "my" as an id.
-router.get("/my", authGuard, getMyParcels);
+router.get("/my", authGuard, authorize("customer"), getMyParcels);
 
 // Agent: list every parcel (used by the Agent Panel)
 router.get("/", authGuard, authorize("agent"), getAllParcels);

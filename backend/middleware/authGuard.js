@@ -1,7 +1,7 @@
 // authGuard: checks the JWT sent by the frontend before allowing access to a route.
 // If the token is valid, the logged-in user is saved in req.user.
 const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+const Customer = require("../models/Customer");
 
 const authGuard = async (req, res, next) => {
   // The frontend sends the token as:  Authorization: Bearer <token>
@@ -23,9 +23,9 @@ const authGuard = async (req, res, next) => {
 
   try {
     // Find the user and attach it to the request (without the password)
-    const user = await User.findById(decoded.id).select("-password");
+    const user = await Customer.findById(decoded.id).select("-password");
     if (!user) {
-      return res.status(401).json({ message: "User no longer exists" });
+      return res.status(401).json({ message: "Account no longer exists" });
     }
 
     req.user = user;

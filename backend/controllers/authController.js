@@ -1,7 +1,8 @@
 // Logic for registering and logging in customers.
+// All accounts are stored in the "customers" collection (Customer model).
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+const Customer = require("../models/Customer");
 
 // Simple patterns used for validation
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -41,20 +42,23 @@ const registerUser = async (req, res, next) => {
     }
 
     // 2. Check that the email is not already registered
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    const existingUser = await Customer.findOne({ email: email.toLowerCase() });
     if (existingUser) {
-      return res.status(400).json({ message: "An account with this email already exists" });
+      // 409 Conflict = the email is already taken
+      return res.status(409).json({ message: "An account with this email already exists" });
     }
 
     // 3. Hash the password with bcrypt (10 salt rounds)
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // 4. Save the new user
-    const user = await User.create({
+    // 4. Save the new customer.
+    //    role is always "customer": any role sent by the browser is ignored.
+    const user = await Customer.create({
       name,
       email,
       phone,
       password: hashedPassword,
+      role: "customer",
     });
 
     // 5. Send back the user and a token so they are logged in straight away
@@ -79,7 +83,7 @@ const loginUser = async (req, res, next) => {
     }
 
     // 2. Find the user by email
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await Customer.findOne({ email: email.toLowerCase() });
 
     // 3. Compare the typed password with the saved hash.
     //    We give the same message for both cases so nobody can guess which emails exist.

@@ -21,6 +21,9 @@ function ParcelCard({ parcel, onCancel, cancelling }) {
         <b>To:</b> {parcel.receiver.name} ({parcel.receiver.phone}), {parcel.receiver.address}
       </p>
       <p>
+        <b>Destination city:</b> {parcel.destinationCity}
+      </p>
+      <p>
         <b>Weight:</b> {parcel.weight} kg &nbsp;|&nbsp; <b>Delivery:</b>{" "}
         {parcel.deliveryType === "express" ? "Express" : "Standard"}
       </p>

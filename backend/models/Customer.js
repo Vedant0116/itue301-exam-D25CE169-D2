@@ -1,7 +1,8 @@
-// User model: how a customer is stored in MongoDB.
+// Customer model: every account (customer, agent or admin) is stored in the
+// "customers" collection in MongoDB.
 const mongoose = require("mongoose");
 
-const userSchema = new mongoose.Schema(
+const customerSchema = new mongoose.Schema(
   {
     name: {
       type: String,
@@ -25,14 +26,17 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    // "customer" for everyone who registers. "admin" is only created by the seed script.
+    // "customer" for everyone who registers. "agent" and "admin" are only created by the seed script.
     role: {
       type: String,
       enum: ["customer", "agent", "admin"],
       default: "customer",
     },
   },
-  { timestamps: true } // adds createdAt and updatedAt automatically
+  {
+    timestamps: true, // adds createdAt and updatedAt automatically
+    collection: "customers", // exact collection name required by the exam
+  }
 );
 
-module.exports = mongoose.model("User", userSchema);
+module.exports = mongoose.model("Customer", customerSchema);

@@ -1,10 +1,11 @@
-// Seed script: fills the database with sample hubs, one admin user and one agent user.
+// Seed script: fills the database with sample hubs, one admin and one agent.
+// The admin and agent are saved in the "customers" collection with their own role.
 // Run it with:  npm run seed
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const dotenv = require("dotenv");
 const Hub = require("../models/Hub");
-const User = require("../models/User");
+const Customer = require("../models/Customer");
 
 dotenv.config();
 
@@ -33,13 +34,13 @@ const agent = {
 
 // Creates a user with the given role, only if that email is not already used
 const createUserIfMissing = async (userData, role) => {
-  const existing = await User.findOne({ email: userData.email });
+  const existing = await Customer.findOne({ email: userData.email });
   if (existing) {
     console.log(`${role} already exists: ${userData.email}`);
     return;
   }
   const hashedPassword = await bcrypt.hash(userData.password, 10);
-  await User.create({ ...userData, password: hashedPassword, role });
+  await Customer.create({ ...userData, password: hashedPassword, role });
   console.log(`${role} created: ${userData.email} / ${userData.password}`);
 };
 

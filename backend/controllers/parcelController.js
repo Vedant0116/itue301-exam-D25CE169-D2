@@ -10,7 +10,7 @@ const {
 } = require("../utils/parcelHelpers");
 
 // true if the logged-in user is the customer who booked this parcel
-const isOwner = (parcel, user) => parcel.customer.toString() === user._id.toString();
+const isOwner = (parcel, user) => parcel.customerId.toString() === user._id.toString();
 
 // POST /api/v1/parcels (protected) - book a new parcel
 const createParcel = async (req, res, next) => {
@@ -31,7 +31,7 @@ const createParcel = async (req, res, next) => {
 
     // 4. Save the parcel, linked to the logged-in customer
     const parcel = await Parcel.create({
-      customer: req.user._id,
+      customerId: req.user._id,
       sender: { name: sender.name, phone: sender.phone, address: sender.address },
       receiver: { name: receiver.name, phone: receiver.phone, address: receiver.address },
       destinationCity: destinationCity.trim(),
@@ -60,7 +60,7 @@ const createParcel = async (req, res, next) => {
 const getMyParcels = async (req, res, next) => {
   try {
     // Newest parcels first
-    const parcels = await Parcel.find({ customer: req.user._id }).sort({ createdAt: -1 });
+    const parcels = await Parcel.find({ customerId: req.user._id }).sort({ createdAt: -1 });
     res.json({ count: parcels.length, parcels });
   } catch (error) {
     next(error); // send the error to errorHandler
@@ -72,7 +72,7 @@ const getAllParcels = async (req, res, next) => {
   try {
     // populate -> also send the customer's name and email instead of only their id
     const parcels = await Parcel.find()
-      .populate("customer", "name email")
+      .populate("customerId", "name email")
       .sort({ createdAt: -1 });
     res.json({ count: parcels.length, parcels });
   } catch (error) {
