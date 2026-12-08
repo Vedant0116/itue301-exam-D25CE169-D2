@@ -1,5 +1,6 @@
 // Logic for booking, listing, cancelling and updating parcels.
 const Parcel = require("../models/Parcel");
+const parcelEvents = require("../events/parcelEvents");
 const {
   calculateCharge,
   generateTrackingId,
@@ -14,7 +15,7 @@ const isOwner = (parcel, user) => parcel.customer.toString() === user._id.toStri
 // POST /api/v1/parcels (protected) - book a new parcel
 const createParcel = async (req, res, next) => {
   try {
-    const { sender, receiver, weight, deliveryType } = req.body;
+    const { sender, receiver, weight, deliveryType, destinationCity } = req.body;
 
     // 1. The input was already checked by the validateParcel middleware
     const weightNumber = Number(weight);
@@ -33,10 +34,20 @@ const createParcel = async (req, res, next) => {
       customer: req.user._id,
       sender: { name: sender.name, phone: sender.phone, address: sender.address },
       receiver: { name: receiver.name, phone: receiver.phone, address: receiver.address },
+      destinationCity: destinationCity.trim(),
       weight: weightNumber,
       deliveryType,
       charge,
       trackingId,
+    });
+
+    // 5. Tell the listeners that a parcel was booked.
+    // emit() only starts the listener; the 2-second SMS runs in the background,
+    // so we do NOT wait for it before sending the response.
+    parcelEvents.emit("parcel-booked", {
+      trackingId: parcel.trackingId,
+      destinationCity: parcel.destinationCity,
+      customerEmail: req.user.email,
     });
 
     res.status(201).json({ message: "Parcel booked successfully", parcel });

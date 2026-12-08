@@ -11,6 +11,7 @@ const emptyForm = {
   receiverName: "",
   receiverPhone: "",
   receiverAddress: "",
+  destinationCity: "",
   weight: "",
   deliveryType: "standard",
 };
@@ -34,7 +35,8 @@ function BookParcelPage() {
   const validate = () => {
     if (
       !form.senderName || !form.senderPhone || !form.senderAddress ||
-      !form.receiverName || !form.receiverPhone || !form.receiverAddress || !form.weight
+      !form.receiverName || !form.receiverPhone || !form.receiverAddress ||
+      !form.destinationCity.trim() || !form.weight
     ) {
       return "Please fill in all the fields";
     }
@@ -67,6 +69,7 @@ function BookParcelPage() {
       const res = await api.post("/parcels", {
         sender: { name: form.senderName, phone: form.senderPhone, address: form.senderAddress },
         receiver: { name: form.receiverName, phone: form.receiverPhone, address: form.receiverAddress },
+        destinationCity: form.destinationCity,
         weight: Number(form.weight),
         deliveryType: form.deliveryType,
       });
@@ -106,6 +109,8 @@ function BookParcelPage() {
         <input name="receiverPhone" value={form.receiverPhone} onChange={handleChange} />
         <label>Address</label>
         <input name="receiverAddress" value={form.receiverAddress} onChange={handleChange} />
+        <label>Destination city</label>
+        <input name="destinationCity" value={form.destinationCity} onChange={handleChange} required />
 
         <h3>Parcel</h3>
         <label>Weight (kg)</label>

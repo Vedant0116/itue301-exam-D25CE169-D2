@@ -15,7 +15,7 @@ const hubs = [
   { name: "Vadodara Hub", address: "Alkapuri, Vadodara, Gujarat", isOperational: false }, // closed hub
 ];
 
-// Admin account used to test PATCH /api/v1/hubs/:id
+// Admin account
 const admin = {
   name: "SwiftParcel Admin",
   email: "admin@swiftparcel.com",
@@ -23,7 +23,7 @@ const admin = {
   password: "admin123",
 };
 
-// Agent account used to update parcel status (PATCH /api/v1/parcels/:id/status)
+// Agent account used to update parcel status and hubs (PATCH /parcels/:id/status, PATCH /hubs/:id)
 const agent = {
   name: "SwiftParcel Agent",
   email: "agent@swiftparcel.com",
