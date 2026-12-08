@@ -12,6 +12,8 @@ function Navbar() {
           <>
             <Link to="/book">Book Parcel</Link>
             <Link to="/my-parcels">My Parcels</Link>
+            {/* Only agents see the Agent Panel link */}
+            {user.role === "agent" && <Link to="/agent">Agent Panel</Link>}
             <span>Hi, {user.name}</span>
             <button onClick={logout}>Logout</button>
           </>

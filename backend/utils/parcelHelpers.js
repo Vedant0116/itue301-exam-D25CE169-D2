@@ -1,4 +1,4 @@
-// Small helper functions used when booking a parcel.
+// Small helper functions for parcels: charge, tracking ID and status rules.
 
 const BASE_CHARGE = 50; // ₹50 for every parcel
 const PER_KG_CHARGE = 20; // ₹20 for each kg
@@ -22,4 +22,32 @@ const generateTrackingId = () => {
   return `SP${Date.now()}${randomPart}`;
 };
 
-module.exports = { calculateCharge, generateTrackingId };
+// ---------- Parcel status rules ----------
+// Every status a parcel can have
+const PARCEL_STATUSES = ["Booked", "In Transit", "Out for Delivery", "Delivered", "Cancelled"];
+
+// Rule 1 (agent): a parcel moves forward exactly ONE step at a time:
+//   Booked -> In Transit -> Out for Delivery -> Delivered
+// This map says which status comes next. "Delivered" and "Cancelled" have no next step.
+const NEXT_STATUS = {
+  Booked: "In Transit",
+  "In Transit": "Out for Delivery",
+  "Out for Delivery": "Delivered",
+};
+
+// true if newStatus is exactly the next step after currentStatus
+const isNextStatus = (currentStatus, newStatus) => {
+  return NEXT_STATUS[currentStatus] === newStatus;
+};
+
+// Rule 2 (customer): the owner can cancel ONLY while the parcel is still "Booked"
+const canCancel = (currentStatus) => currentStatus === "Booked";
+
+module.exports = {
+  calculateCharge,
+  generateTrackingId,
+  PARCEL_STATUSES,
+  NEXT_STATUS,
+  isNextStatus,
+  canCancel,
+};

@@ -1,10 +1,17 @@
 // Reusable card that shows the details of one parcel.
-function ParcelCard({ parcel }) {
+// If an onCancel function is passed AND the parcel is still "Booked",
+// a Cancel button is shown.
+function ParcelCard({ parcel, onCancel, cancelling }) {
+  const canCancel = onCancel && parcel.status === "Booked";
+
   return (
     <div className="parcel-card">
       <div className="parcel-card-header">
         <strong>{parcel.trackingId}</strong>
-        <span className="status">{parcel.status}</span>
+        {/* e.g. class "status status-cancelled" so each status gets its own colour */}
+        <span className={`status status-${parcel.status.replaceAll(" ", "-").toLowerCase()}`}>
+          {parcel.status}
+        </span>
       </div>
 
       <p>
@@ -21,6 +28,12 @@ function ParcelCard({ parcel }) {
         <b>Charge:</b> ₹{parcel.charge}
       </p>
       <p className="muted">Booked on {new Date(parcel.createdAt).toLocaleString()}</p>
+
+      {canCancel && (
+        <button className="cancel-button" onClick={() => onCancel(parcel)} disabled={cancelling}>
+          {cancelling ? "Cancelling..." : "Cancel Parcel"}
+        </button>
+      )}
     </div>
   );
 }

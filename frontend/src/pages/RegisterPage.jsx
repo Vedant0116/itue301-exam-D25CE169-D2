@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
 
-function Register() {
+function RegisterPage() {
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -107,4 +107,4 @@ function Register() {
   );
 }
 
-export default Register;
+export default RegisterPage;

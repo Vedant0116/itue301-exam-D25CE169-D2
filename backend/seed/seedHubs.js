@@ -1,4 +1,4 @@
-// Seed script: fills the database with sample hubs and one admin user.
+// Seed script: fills the database with sample hubs, one admin user and one agent user.
 // Run it with:  npm run seed
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
@@ -23,6 +23,26 @@ const admin = {
   password: "admin123",
 };
 
+// Agent account used to update parcel status (PATCH /api/v1/parcels/:id/status)
+const agent = {
+  name: "SwiftParcel Agent",
+  email: "agent@swiftparcel.com",
+  phone: "8888888888",
+  password: "agent123",
+};
+
+// Creates a user with the given role, only if that email is not already used
+const createUserIfMissing = async (userData, role) => {
+  const existing = await User.findOne({ email: userData.email });
+  if (existing) {
+    console.log(`${role} already exists: ${userData.email}`);
+    return;
+  }
+  const hashedPassword = await bcrypt.hash(userData.password, 10);
+  await User.create({ ...userData, password: hashedPassword, role });
+  console.log(`${role} created: ${userData.email} / ${userData.password}`);
+};
+
 const seed = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);
@@ -33,15 +53,9 @@ const seed = async () => {
     await Hub.insertMany(hubs);
     console.log(`${hubs.length} hubs added`);
 
-    // 2. Create the admin user only if it does not exist yet
-    const existingAdmin = await User.findOne({ email: admin.email });
-    if (existingAdmin) {
-      console.log(`Admin already exists: ${admin.email}`);
-    } else {
-      const hashedPassword = await bcrypt.hash(admin.password, 10);
-      await User.create({ ...admin, password: hashedPassword, role: "admin" });
-      console.log(`Admin created: ${admin.email} / ${admin.password}`);
-    }
+    // 2. Create the admin and agent users (skipped if they already exist)
+    await createUserIfMissing(admin, "admin");
+    await createUserIfMissing(agent, "agent");
   } catch (error) {
     console.error("Seeding failed:", error.message);
   } finally {
