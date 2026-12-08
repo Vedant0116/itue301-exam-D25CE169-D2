@@ -1,5 +1,6 @@
 // Logic for booking, listing, cancelling and updating parcels.
 const Parcel = require("../models/Parcel");
+const Hub = require("../models/Hub");
 const parcelEvents = require("../events/parcelEvents");
 const {
   calculateCharge,
@@ -10,18 +11,31 @@ const {
 } = require("../utils/parcelHelpers");
 
 // true if the logged-in user is the customer who booked this parcel
-const isOwner = (parcel, user) => parcel.customer.toString() === user._id.toString();
+const isOwner = (parcel, user) => parcel.customerId.toString() === user._id.toString();
+
+// Which hub fields to show when we "populate" originHubId
+const HUB_FIELDS = "name city";
 
 // POST /api/v1/parcels (protected) - book a new parcel
 const createParcel = async (req, res, next) => {
   try {
-    const { sender, receiver, weight, deliveryType, destinationCity } = req.body;
+    const { originHubId, destinationCity, weightKg, serviceType } = req.body;
 
-    // 1. The input was already checked by the validateParcel middleware
-    const weightNumber = Number(weight);
+    // 1. The input was already checked by the validateParcel middleware.
+    //    Now check that the origin hub exists and is open.
+    const hub = await Hub.findById(originHubId);
+    if (!hub) {
+      return res.status(404).json({ message: "Origin hub not found" });
+    }
+    if (!hub.isOperational) {
+      return res
+        .status(400)
+        .json({ message: `${hub.name} is not operational. Please choose another hub.` });
+    }
 
     // 2. Calculate the charge on the backend (we never trust a charge sent by the browser)
-    const charge = calculateCharge(weightNumber, deliveryType);
+    const weightNumber = Number(weightKg);
+    const charge = calculateCharge(weightNumber, serviceType);
 
     // 3. Make a tracking ID that no other parcel is using
     let trackingId = generateTrackingId();
@@ -31,14 +45,13 @@ const createParcel = async (req, res, next) => {
 
     // 4. Save the parcel, linked to the logged-in customer
     const parcel = await Parcel.create({
-      customer: req.user._id,
-      sender: { name: sender.name, phone: sender.phone, address: sender.address },
-      receiver: { name: receiver.name, phone: receiver.phone, address: receiver.address },
-      destinationCity: destinationCity.trim(),
-      weight: weightNumber,
-      deliveryType,
-      charge,
       trackingId,
+      customerId: req.user._id,
+      originHubId: hub._id,
+      destinationCity: destinationCity.trim(),
+      weightKg: weightNumber,
+      serviceType,
+      charge,
     });
 
     // 5. Tell the listeners that a parcel was booked.
@@ -50,6 +63,8 @@ const createParcel = async (req, res, next) => {
       customerEmail: req.user.email,
     });
 
+    // Send back the parcel with the hub's name and city instead of only its id
+    await parcel.populate("originHubId", HUB_FIELDS);
     res.status(201).json({ message: "Parcel booked successfully", parcel });
   } catch (error) {
     next(error); // send the error to errorHandler
@@ -59,8 +74,10 @@ const createParcel = async (req, res, next) => {
 // GET /api/v1/parcels/my (protected) - only the logged-in customer's parcels
 const getMyParcels = async (req, res, next) => {
   try {
-    // Newest parcels first
-    const parcels = await Parcel.find({ customer: req.user._id }).sort({ createdAt: -1 });
+    // Newest parcels first. populate -> replace originHubId with the hub's name and city
+    const parcels = await Parcel.find({ customerId: req.user._id })
+      .populate("originHubId", HUB_FIELDS)
+      .sort({ createdAt: -1 });
     res.json({ count: parcels.length, parcels });
   } catch (error) {
     next(error); // send the error to errorHandler
@@ -72,7 +89,8 @@ const getAllParcels = async (req, res, next) => {
   try {
     // populate -> also send the customer's name and email instead of only their id
     const parcels = await Parcel.find()
-      .populate("customer", "name email")
+      .populate("customerId", "name email")
+      .populate("originHubId", HUB_FIELDS)
       .sort({ createdAt: -1 });
     res.json({ count: parcels.length, parcels });
   } catch (error) {
@@ -84,7 +102,7 @@ const getAllParcels = async (req, res, next) => {
 // A customer can only see their OWN parcel. An agent can see any parcel.
 const getParcelById = async (req, res, next) => {
   try {
-    const parcel = await Parcel.findById(req.params.id);
+    const parcel = await Parcel.findById(req.params.id).populate("originHubId", HUB_FIELDS);
     if (!parcel) {
       return res.status(404).json({ message: "Parcel not found" });
     }
@@ -121,6 +139,7 @@ const cancelParcel = async (req, res, next) => {
 
     parcel.status = "Cancelled";
     await parcel.save();
+    await parcel.populate("originHubId", HUB_FIELDS);
 
     res.json({ message: "Parcel cancelled successfully", parcel });
   } catch (error) {
@@ -157,6 +176,7 @@ const updateParcelStatus = async (req, res, next) => {
 
     parcel.status = status;
     await parcel.save();
+    await parcel.populate("originHubId", HUB_FIELDS);
 
     res.json({ message: "Parcel status updated", parcel });
   } catch (error) {

@@ -1,43 +1,34 @@
 // validateParcel: checks the parcel booking form before it reaches the controller.
 // If something is wrong it sends a 400 error; otherwise it calls next().
-const phonePattern = /^[0-9]{10}$/;
-const MAX_WEIGHT = 50; // kg
-
-// Checks one person (sender or receiver). Returns an error message, or "" if all good.
-const validatePerson = (person, label) => {
-  if (!person || !person.name || !person.phone || !person.address) {
-    return `Please fill in the ${label} name, phone and address`;
-  }
-  if (!phonePattern.test(person.phone)) {
-    return `The ${label} phone number must be exactly 10 digits`;
-  }
-  return "";
-};
+const mongoose = require("mongoose");
+const { MAX_WEIGHT_KG } = require("../utils/parcelHelpers");
 
 const validateParcel = (req, res, next) => {
-  const { sender, receiver, weight, deliveryType, destinationCity } = req.body || {};
+  const { originHubId, destinationCity, weightKg, serviceType } = req.body || {};
 
-  const senderError = validatePerson(sender, "sender");
-  if (senderError) return res.status(400).json({ message: senderError });
-
-  const receiverError = validatePerson(receiver, "receiver");
-  if (receiverError) return res.status(400).json({ message: receiverError });
+  // originHubId must be a real MongoDB id (the controller checks the hub exists and is open)
+  if (!originHubId) {
+    return res.status(400).json({ message: "Please choose an origin hub" });
+  }
+  if (!mongoose.isValidObjectId(originHubId)) {
+    return res.status(400).json({ message: "Invalid origin hub id" });
+  }
 
   // destinationCity is required and cannot be empty or only spaces
   if (typeof destinationCity !== "string" || destinationCity.trim() === "") {
     return res.status(400).json({ message: "Please enter the destination city" });
   }
 
-  const weightNumber = Number(weight);
-  if (!weight || isNaN(weightNumber) || weightNumber <= 0) {
-    return res.status(400).json({ message: "Weight must be a number greater than 0" });
+  const weightNumber = Number(weightKg);
+  if (!weightKg || isNaN(weightNumber) || weightNumber <= 0) {
+    return res.status(400).json({ message: "Weight (kg) must be a number greater than 0" });
   }
-  if (weightNumber > MAX_WEIGHT) {
-    return res.status(400).json({ message: `Weight cannot be more than ${MAX_WEIGHT} kg` });
+  if (weightNumber > MAX_WEIGHT_KG) {
+    return res.status(400).json({ message: `Weight cannot be more than ${MAX_WEIGHT_KG} kg` });
   }
 
-  if (deliveryType !== "standard" && deliveryType !== "express") {
-    return res.status(400).json({ message: "Delivery type must be standard or express" });
+  if (serviceType !== "standard" && serviceType !== "express") {
+    return res.status(400).json({ message: "Service type must be standard or express" });
   }
 
   next(); // everything is valid, go to the controller

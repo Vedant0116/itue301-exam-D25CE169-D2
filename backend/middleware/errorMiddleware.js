@@ -20,8 +20,9 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // 2. Duplicate key error (e.g. a unique field like email or hub name already exists)
+  //    409 Conflict = this value is already used by another record
   else if (err.code === 11000) {
-    statusCode = 400;
+    statusCode = 409;
     const field = Object.keys(err.keyValue || {})[0] || "field";
     message = `A record with this ${field} already exists`;
   }

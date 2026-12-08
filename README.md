@@ -14,42 +14,122 @@ ITUE301 AWDF practical exam project.
 ```
 backend/
   config/db.js      MongoDB connection
-  models/           Mongoose schemas (User, Parcel, ...)
+  models/           Mongoose schemas: Customer (collection "customers"), Parcel ("parcels"), Hub ("hubs")
   routes/           API route files
   controllers/      Logic for each route
-  middleware/       requestLogger, authGuard, authorize, validateParcel, errors
+  middleware/       requestLogger, authGuard, authorize, validateParcel, validateStatus, errors
   utils/cache.js    Shared node-cache instance (hubs list, 60 s TTL)
   events/           parcelEvents.js: custom EventEmitter (one shared instance)
   listeners/        notificationListener.js: fake SMS on "parcel-booked"
-  seed/seedHubs.js  Adds sample hubs and an admin user (npm run seed)
+  seed/seedHubs.js  Adds 4 sample hubs, an admin and an agent (npm run seed)
   server.js         Starts the Express server
   .env.example      Sample environment variables
 frontend/
-  src/              React code (pages and components go here)
+  src/pages/        LoginPage, RegisterPage, Home, BookParcelPage, MyParcelsPage
+  src/components/   Navbar, ProtectedRoute, ParcelCard, AgentPanel (lazy), Loader
+  src/context/      AuthContext (logged-in user + token)
   .env.example      Backend API URL
 ```
 
+## MongoDB collections and schemas
+
+All three schemas use `{ timestamps: true }`, so every document also has `createdAt` and `updatedAt`.
+
+### `customers` (model `Customer`)
+
+| Field      | Type   | Rules |
+| ---------- | ------ | ----- |
+| `name`     | String | required |
+| `email`    | String | required, unique, lowercase, valid email format |
+| `password` | String | required, saved only as a bcrypt hash |
+| `phone`    | String | required, exactly 10 digits |
+| `role`     | String | `customer` \| `agent` \| `admin`, default `customer` |
+
+Agents and admins are stored in `customers` too; their `role` tells them apart.
+
+### `hubs` (model `Hub`)
+
+| Field           | Type    | Rules |
+| --------------- | ------- | ----- |
+| `name`          | String  | required, unique |
+| `city`          | String  | required |
+| `pincode`       | String  | required, exactly 6 digits |
+| `isOperational` | Boolean | default `true` (`false` = closed hub) |
+
+### `parcels` (model `Parcel`)
+
+| Field             | Type     | Rules |
+| ----------------- | -------- | ----- |
+| `trackingId`      | String   | required, unique (e.g. `SP1733650000000123`) |
+| `customerId`      | ObjectId | required, ref `Customer` |
+| `originHubId`     | ObjectId | required, ref `Hub` (must exist and be operational when booking) |
+| `destinationCity` | String   | required |
+| `weightKg`        | Number   | required, 0.1 to 50 |
+| `serviceType`     | String   | required, `standard` \| `express` |
+| `charge`          | Number   | required, calculated on the backend |
+| `status`          | String   | `Booked` \| `In Transit` \| `Out for Delivery` \| `Delivered` \| `Cancelled`, default `Booked` |
+
+These are the only parcel fields. Customer details (name, email, phone) come from `customerId`, and hub details from `originHubId`, using Mongoose `populate`.
+
+Index: `parcelSchema.index({ customerId: 1, createdAt: -1 })` makes "my parcels, newest first" fast.
+
 ## How to run
 
-You need Node.js and MongoDB (local or MongoDB Atlas).
+### 1. What you need
 
-### Backend
+- **Node.js** 18 or newer (`node -v`)
+- **MongoDB**, one of:
+  - Local MongoDB Community Server running on `mongodb://127.0.0.1:27017`, or
+  - Docker: `docker run -d --name swiftparcel-mongo -p 27017:27017 mongo:7`, or
+  - A free MongoDB Atlas cluster (copy its connection string)
+
+### 2. Backend (terminal 1)
 
 ```bash
 cd backend
 npm install
-cp .env.example .env   # then edit the values
-npm run dev            # starts on http://localhost:5000
+cp .env.example .env   # Windows: copy .env.example .env
 ```
 
-### Frontend
+Edit `backend/.env`:
+
+| Variable     | Example                                    | Meaning |
+| ------------ | ------------------------------------------ | ------- |
+| `PORT`       | `5000`                                     | Port the API runs on |
+| `MONGO_URI`  | `mongodb://127.0.0.1:27017/swiftparcel`    | MongoDB connection string (local or Atlas) |
+| `JWT_SECRET` | any long random text                       | Secret used to sign the 1-hour JWT tokens |
+
+Then add the sample data and start the server:
+
+```bash
+npm run seed   # 4 hubs (Vadodara is non-operational) + admin and agent accounts
+npm run dev    # http://localhost:5000  (or: npm start)
+```
+
+Seeded accounts (customers register themselves on the Register page):
+
+| Role  | Email                   | Password   |
+| ----- | ----------------------- | ---------- |
+| Agent | `agent@swiftparcel.com` | `agent123` |
+| Admin | `admin@swiftparcel.com` | `admin123` |
+
+### 3. Frontend (terminal 2)
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env
-npm run dev            # starts on http://localhost:5173
+cp .env.example .env   # VITE_API_URL=http://localhost:5000
+npm run dev            # http://localhost:5173
+npm run build          # optional: production build check
 ```
+
+### 4. Quick check
+
+1. Open http://localhost:5173, register a customer, book a parcel, open My Parcels.
+2. Log out, log in as the agent, open Agent Panel and move the parcel to its next status.
+
+> Upgrading an old database: earlier versions used other collection and field names (`users`, `customer`, `weight`, `deliveryType`, hub `address`).
+> Drop the old database (or use a new name in `MONGO_URI`), run `npm run seed` and register again.
 
 ## Authentication (customer register and login)
 
@@ -61,7 +141,8 @@ npm run dev            # starts on http://localhost:5173
 
 - Passwords are hashed with **bcrypt** before saving, so the real password is never stored.
 - On success both register and login return a **JWT token** that expires in **1 hour**, plus the user's details.
-- Validation: all fields required, valid email, 10-digit phone, password at least 6 characters, email must not already be registered.
+- Validation: all fields required, valid email, 10-digit phone, password at least 6 characters. An email that is already registered gets **409 Conflict**.
+- Registration always creates role `customer`; any `role` sent in the body is ignored.
 
 ### Try it with curl (backend running on port 5000)
 
@@ -85,17 +166,17 @@ The logged-in user and token are kept in **React Context** (`src/context/AuthCon
 
 ## Parcel booking (customers only)
 
-Both routes need `Authorization: Bearer <token>` (from login or register).
+Both routes need `Authorization: Bearer <token>` of a **customer**. Agents and admins get **403**.
 
 | Method | URL                   | Body                                                      | What it does |
 | ------ | --------------------- | --------------------------------------------------------- | ------------ |
-| POST   | `/api/v1/parcels`     | `{ sender, receiver, destinationCity, weight, deliveryType }` | Book a parcel |
-| GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first) |
+| POST   | `/api/v1/parcels`     | `{ originHubId, destinationCity, weightKg, serviceType }` | Book a parcel |
+| GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first), with `originHubId` populated as `{ name, city }` |
 
-- `sender` and `receiver` are `{ name, phone, address }`; phone must be 10 digits.
+- `originHubId` is the `_id` of a hub from `GET /api/v1/hubs`. Missing or not a valid id → 400, no such hub → 404, non-operational hub → 400.
 - `destinationCity` is **required**: the city the parcel goes to. Missing or empty → 400.
-- `weight` is in kg, greater than 0 and at most 50. `deliveryType` is `standard` or `express`.
-- **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weight`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
+- `weightKg` is greater than 0 and at most 50. `serviceType` is `standard` or `express`.
+- **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weightKg`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
 - Every parcel gets a unique **tracking ID** like `SP1733650000000123` (`SP` + time in ms + 3 random digits). The backend checks the ID is not already used before saving.
 - New parcels start with status `Booked`.
 
@@ -107,20 +188,23 @@ curl -X POST http://localhost:5000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"asha@test.com","password":"secret1"}'
 
-# 2. Book a parcel (2 kg standard = ₹90)
+# 2. Copy a hub "_id" (an operational one) from the hub list
+curl http://localhost:5000/api/v1/hubs
+
+# 3. Book a parcel (2 kg standard = ₹90)
 curl -X POST http://localhost:5000/api/v1/parcels \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer PASTE_TOKEN_HERE" \
-  -d '{"sender":{"name":"Asha","phone":"9876543210","address":"Pune"},"receiver":{"name":"Raj","phone":"9123456789","address":"Andheri, Mumbai"},"destinationCity":"Mumbai","weight":2,"deliveryType":"standard"}'
+  -d '{"originHubId":"PASTE_HUB_ID","destinationCity":"Mumbai","weightKg":2,"serviceType":"standard"}'
 
-# 3. See my parcels
+# 4. See my parcels (originHubId shows the hub's name and city)
 curl http://localhost:5000/api/v1/parcels/my \
   -H "Authorization: Bearer PASTE_TOKEN_HERE"
 ```
 
 ### Frontend pages
 
-- `/book` – **BookParcelPage**: controlled form; the delivery charge updates live as you change weight or delivery type.
+- `/book` – **BookParcelPage**: controlled form with an **Origin hub** dropdown (operational hubs from `GET /hubs`); the delivery charge updates live as you change weight or service type.
 - `/my-parcels` – **MyParcelsPage**: shows your parcels using the reusable **ParcelCard** component.
 - `src/api.js` adds the saved token to every request automatically.
 
@@ -129,12 +213,12 @@ curl http://localhost:5000/api/v1/parcels/my \
 | Method | URL                   | Body                                    | Auth needed |
 | ------ | --------------------- | --------------------------------------- | ----------- |
 | GET    | `/api/v1/hubs`        | none                                    | No          |
-| PATCH  | `/api/v1/hubs/:id`    | any of `{ name, address, isOperational }` | Yes, **agent** only |
+| PATCH  | `/api/v1/hubs/:id`    | any of `{ name, city, pincode, isOperational }` | Yes, **agent** only |
 
-- A hub has a `name` (unique), an `address` and `isOperational` (`true` = open, `false` = closed).
-- Run `npm run seed` in `backend/` to add 4 sample hubs (Vadodara Hub is non-operational), an admin user
+- A hub has a `name` (unique), a `city`, a 6-digit `pincode` and `isOperational` (`true` = open, `false` = closed).
+- Run `npm run seed` in `backend/` to add 4 sample hubs (Vadodara Hub is non-operational), an admin
   **admin@swiftparcel.com / admin123** and an agent user **agent@swiftparcel.com / agent123**. Running it again resets the hubs.
-- Users have a `role`: `customer`, `agent` or `admin`. Everyone who registers is a `customer`. Only the seed script creates the `admin` and `agent`, so nobody can give themselves a higher role through the register form.
+- Accounts (collection `customers`) have a `role`: `customer`, `agent` or `admin`. Everyone who registers is a `customer`. Only the seed script creates the `admin` and `agent`, so nobody can give themselves a higher role through the register form.
 
 ```bash
 # Log in as agent@swiftparcel.com / agent123, copy the token, then close a hub
@@ -151,8 +235,8 @@ curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
 | `requestLogger.js` | Prints every request, e.g. `GET /api/v1/hubs 200 - 5 ms` |
 | `authGuard.js` | Checks the JWT (`Authorization: Bearer <token>`) and puts the user in `req.user`. 401 if missing, invalid or expired |
 | `authorize.js` | `authorize("agent")` lets only those roles through. 403 otherwise. Use after `authGuard` |
-| `validateParcel.js` | Checks the booking form (names, 10-digit phones, destination city, weight 0–50 kg, delivery type). 400 on bad input |
-| `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key → 400, invalid id → 400, broken JSON → 400, anything else → 500 |
+| `validateParcel.js` | Checks the booking form (origin hub id, destination city, weightKg 0–50, service type). 400 on bad input |
+| `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key (email, hub name) → 409, invalid id → 400, broken JSON → 400, anything else → 500 |
 
 ## Cancel parcels, update status and Agent Panel
 
@@ -177,7 +261,7 @@ All need `Authorization: Bearer <token>`.
 | ------ | ------------------------------- | -------------- | ------------ |
 | PATCH  | `/api/v1/parcels/:id/cancel`    | Parcel owner   | Cancel the parcel (only while `Booked`) |
 | PATCH  | `/api/v1/parcels/:id/status`    | **Agent** only | Body `{ "status": "In Transit" }`. Must be exactly the next status |
-| GET    | `/api/v1/parcels`               | **Agent** only | Every parcel with the customer's name (used by the Agent Panel) |
+| GET    | `/api/v1/parcels`               | **Agent** only | Every parcel with the customer's name and origin hub (used by the Agent Panel) |
 | GET    | `/api/v1/parcels/:id`           | Owner or agent | One parcel |
 
 Error responses (all `{ message }`):
@@ -186,7 +270,8 @@ Error responses (all `{ message }`):
 | ---- | ---- |
 | 400  | Invalid id, missing or unknown status, or the status rule is broken (e.g. cancelling a parcel that is already In Transit) |
 | 401  | No token, or token invalid/expired |
-| 403  | A customer touching another customer's parcel, or a customer/admin calling an agent route |
+| 403  | A customer touching another customer's parcel, a customer/admin calling an agent route, or an agent/admin calling a customer-only route |
+| 409  | Duplicate value, e.g. an email that is already registered or a hub name already used |
 | 404  | No parcel with that id |
 
 ```bash
@@ -204,8 +289,8 @@ curl -X PATCH http://localhost:5000/api/v1/parcels/PARCEL_ID/status \
 ### Frontend
 
 - **React Router** (`src/App.jsx`): `/login` (LoginPage), `/register` (RegisterPage), `/` (Home), `/book` (BookParcelPage), `/my-parcels` (MyParcelsPage), `/agent` (AgentPanel, agent only). Unknown URLs go to `/`.
-- **ProtectedRoute**: not logged in → `/login`. With `role="agent"`, anyone who is not an agent is sent back to `/`.
-- **Navbar**: shows the Agent Panel link only to agents.
+- **ProtectedRoute**: not logged in → `/login`. With a `role` (`"customer"` for `/book` and `/my-parcels`, `"agent"` for `/agent`), anyone with another role is sent back to `/`.
+- **Navbar**: Book Parcel / My Parcels only for customers, Agent Panel only for agents.
 - **MyParcelsPage**: loads `GET /parcels/my` (token added by `api.js`), shows a spinner while loading and the error message if it fails, has a **status filter** dropdown, and a **Cancel Parcel** button on `Booked` parcels.
 - **AgentPanel** (`src/components/AgentPanel.jsx`): loaded with `React.lazy` + `Suspense`; the `Loader` spinner shows while its code downloads. Lists every parcel with a "Mark <next status>" button.
 - **BookParcelPage**: the charge is still calculated live in the render as you type.

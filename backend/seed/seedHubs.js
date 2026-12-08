@@ -1,18 +1,19 @@
-// Seed script: fills the database with sample hubs, one admin user and one agent user.
+// Seed script: fills the database with sample hubs, one admin and one agent.
+// The admin and agent are saved in the "customers" collection with their own role.
 // Run it with:  npm run seed
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const dotenv = require("dotenv");
 const Hub = require("../models/Hub");
-const User = require("../models/User");
+const Customer = require("../models/Customer");
 
 dotenv.config();
 
 const hubs = [
-  { name: "Ahmedabad Central Hub", address: "Ashram Road, Ahmedabad, Gujarat", isOperational: true },
-  { name: "Anand Hub", address: "Station Road, Anand, Gujarat", isOperational: true },
-  { name: "Surat Hub", address: "Ring Road, Surat, Gujarat", isOperational: true },
-  { name: "Vadodara Hub", address: "Alkapuri, Vadodara, Gujarat", isOperational: false }, // closed hub
+  { name: "Ahmedabad Central Hub", city: "Ahmedabad", pincode: "380009", isOperational: true },
+  { name: "Anand Hub", city: "Anand", pincode: "388001", isOperational: true },
+  { name: "Surat Hub", city: "Surat", pincode: "395003", isOperational: true },
+  { name: "Vadodara Hub", city: "Vadodara", pincode: "390007", isOperational: false }, // closed hub
 ];
 
 // Admin account
@@ -33,13 +34,13 @@ const agent = {
 
 // Creates a user with the given role, only if that email is not already used
 const createUserIfMissing = async (userData, role) => {
-  const existing = await User.findOne({ email: userData.email });
+  const existing = await Customer.findOne({ email: userData.email });
   if (existing) {
     console.log(`${role} already exists: ${userData.email}`);
     return;
   }
   const hashedPassword = await bcrypt.hash(userData.password, 10);
-  await User.create({ ...userData, password: hashedPassword, role });
+  await Customer.create({ ...userData, password: hashedPassword, role });
   console.log(`${role} created: ${userData.email} / ${userData.password}`);
 };
 
