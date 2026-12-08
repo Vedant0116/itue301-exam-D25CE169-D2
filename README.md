@@ -78,3 +78,43 @@ curl -X POST http://localhost:5000/api/v1/auth/login \
 - `/` – home page, only visible when logged in
 
 The logged-in user and token are kept in **React Context** (`src/context/AuthContext.jsx`) and saved in `localStorage`, so a page refresh keeps you logged in until the token expires.
+
+## Parcel booking (customers only)
+
+Both routes need `Authorization: Bearer <token>` (from login or register).
+
+| Method | URL                   | Body                                                      | What it does |
+| ------ | --------------------- | --------------------------------------------------------- | ------------ |
+| POST   | `/api/v1/parcels`     | `{ sender, receiver, weight, deliveryType }`              | Book a parcel |
+| GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first) |
+
+- `sender` and `receiver` are `{ name, phone, address }`; phone must be 10 digits.
+- `weight` is in kg, greater than 0 and at most 50. `deliveryType` is `standard` or `express`.
+- **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weight`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
+- Every parcel gets a unique **tracking ID** like `SP1733650000000123` (`SP` + time in ms + 3 random digits). The backend checks the ID is not already used before saving.
+- New parcels start with status `Booked`.
+
+### Try it with curl
+
+```bash
+# 1. Log in and copy the "token" from the response
+curl -X POST http://localhost:5000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"asha@test.com","password":"secret1"}'
+
+# 2. Book a parcel (2 kg standard = ₹90)
+curl -X POST http://localhost:5000/api/v1/parcels \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer PASTE_TOKEN_HERE" \
+  -d '{"sender":{"name":"Asha","phone":"9876543210","address":"Pune"},"receiver":{"name":"Raj","phone":"9123456789","address":"Mumbai"},"weight":2,"deliveryType":"standard"}'
+
+# 3. See my parcels
+curl http://localhost:5000/api/v1/parcels/my \
+  -H "Authorization: Bearer PASTE_TOKEN_HERE"
+```
+
+### Frontend pages
+
+- `/book` – **BookParcelPage**: controlled form; the delivery charge updates live as you change weight or delivery type.
+- `/my-parcels` – **MyParcelsPage**: shows your parcels using the reusable **ParcelCard** component.
+- `src/api.js` adds the saved token to every request automatically.

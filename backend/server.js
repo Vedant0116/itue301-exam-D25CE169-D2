@@ -4,6 +4,7 @@ const cors = require("cors");
 const dotenv = require("dotenv");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
+const parcelRoutes = require("./routes/parcelRoutes");
 
 // Load variables from the .env file into process.env
 dotenv.config();
@@ -24,8 +25,7 @@ app.get("/", (req, res) => {
 
 // Routes
 app.use("/api/v1/auth", authRoutes);
-
-// Parcel booking and tracking routes will be added here in later steps
+app.use("/api/v1/parcels", parcelRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
