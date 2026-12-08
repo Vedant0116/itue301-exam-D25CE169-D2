@@ -17,7 +17,8 @@ backend/
   models/           Mongoose schemas (User, Parcel, ...)
   routes/           API route files
   controllers/      Logic for each route
-  middleware/       e.g. JWT auth check
+  middleware/       requestLogger, authGuard, authorize, validateParcel, errors
+  seed/seedHubs.js  Adds sample hubs and an admin user (npm run seed)
   server.js         Starts the Express server
   .env.example      Sample environment variables
 frontend/
@@ -118,3 +119,33 @@ curl http://localhost:5000/api/v1/parcels/my \
 - `/book` – **BookParcelPage**: controlled form; the delivery charge updates live as you change weight or delivery type.
 - `/my-parcels` – **MyParcelsPage**: shows your parcels using the reusable **ParcelCard** component.
 - `src/api.js` adds the saved token to every request automatically.
+
+## Hubs
+
+| Method | URL                   | Body                                    | Auth needed |
+| ------ | --------------------- | --------------------------------------- | ----------- |
+| GET    | `/api/v1/hubs`        | none                                    | No          |
+| PATCH  | `/api/v1/hubs/:id`    | any of `{ name, address, isOperational }` | Yes, **admin** only |
+
+- A hub has a `name` (unique), an `address` and `isOperational` (`true` = open, `false` = closed).
+- Run `npm run seed` in `backend/` to add 4 sample hubs (Vadodara Hub is non-operational) and an admin user:
+  **admin@swiftparcel.com / admin123**. Running it again resets the hubs.
+- Users have a `role`: everyone who registers is a `customer`. Only the seed script creates an `admin`, so nobody can make themselves an admin through the register form.
+
+```bash
+# Log in as admin, copy the token, then close a hub
+curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer PASTE_ADMIN_TOKEN" \
+  -d '{"isOperational":false}'
+```
+
+## Middleware
+
+| File | What it does |
+| ---- | ------------ |
+| `requestLogger.js` | Prints every request, e.g. `GET /api/v1/hubs 200 - 5 ms` |
+| `authGuard.js` | Checks the JWT (`Authorization: Bearer <token>`) and puts the user in `req.user`. 401 if missing, invalid or expired |
+| `authorize.js` | `authorize("admin")` lets only those roles through. 403 otherwise. Use after `authGuard` |
+| `validateParcel.js` | Checks the booking form (names, 10-digit phones, weight 0–50 kg, delivery type). 400 on bad input |
+| `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key → 400, invalid id → 400, broken JSON → 400, anything else → 500 |
