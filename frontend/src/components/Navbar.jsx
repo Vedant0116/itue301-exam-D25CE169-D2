@@ -10,6 +10,8 @@ function Navbar() {
       <div>
         {isLoggedIn ? (
           <>
+            <Link to="/book">Book Parcel</Link>
+            <Link to="/my-parcels">My Parcels</Link>
             <span>Hi, {user.name}</span>
             <button onClick={logout}>Logout</button>
           </>

@@ -5,6 +5,8 @@ import { useAuth } from "./context/AuthContext";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import BookParcelPage from "./pages/BookParcelPage";
+import MyParcelsPage from "./pages/MyParcelsPage";
 
 function App() {
   const { isLoggedIn } = useAuth();
@@ -20,6 +22,22 @@ function App() {
             element={
               <ProtectedRoute>
                 <Home />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/book"
+            element={
+              <ProtectedRoute>
+                <BookParcelPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-parcels"
+            element={
+              <ProtectedRoute>
+                <MyParcelsPage />
               </ProtectedRoute>
             }
           />

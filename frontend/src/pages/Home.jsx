@@ -1,6 +1,7 @@
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-// Simple page shown after login. Parcel booking will be added here later.
+// Simple page shown after login.
 function Home() {
   const { user } = useAuth();
 
@@ -10,6 +11,9 @@ function Home() {
       <p>You are logged in to SwiftParcel.</p>
       <p>Email: {user.email}</p>
       <p>Phone: {user.phone}</p>
+      <p>
+        <Link to="/book">Book a parcel</Link> | <Link to="/my-parcels">View my parcels</Link>
+      </p>
     </div>
   );
 }

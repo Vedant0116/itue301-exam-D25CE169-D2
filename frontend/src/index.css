@@ -60,7 +60,8 @@ label {
   font-weight: bold;
 }
 
-input {
+input,
+select {
   width: 100%;
   padding: 8px;
   margin-top: 4px;
@@ -88,5 +89,63 @@ button:disabled {
   padding: 10px;
   background: #fde2e2;
   color: #b91c1c;
+  border-radius: 4px;
+}
+
+h3 {
+  margin: 20px 0 0;
+  color: #1e3a8a;
+}
+
+.charge {
+  margin-top: 16px;
+  padding: 10px;
+  background: #e0e7ff;
+  border-radius: 4px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.page {
+  max-width: 600px;
+  margin: 40px auto;
+  padding: 0 16px;
+}
+
+.parcel-card {
+  margin-bottom: 16px;
+  padding: 16px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.parcel-card p {
+  margin: 6px 0;
+}
+
+.parcel-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.status {
+  padding: 4px 10px;
+  background: #dcfce7;
+  color: #166534;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.muted {
+  color: #666;
+  font-size: 14px;
+}
+
+.success {
+  padding: 10px;
+  background: #dcfce7;
+  color: #166534;
   border-radius: 4px;
 }
