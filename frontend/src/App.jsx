@@ -48,11 +48,11 @@ function App() {
             }
           />
 
-          {/* Admin only. Suspense shows the Loader while AgentPanel is downloading. */}
+          {/* Agent only. Suspense shows the Loader while AgentPanel is downloading. */}
           <Route
             path="/agent"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role="agent">
                 <Suspense fallback={<Loader text="Loading Agent Panel..." />}>
                   <AgentPanel />
                 </Suspense>

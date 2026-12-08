@@ -1,4 +1,4 @@
-// AgentPanel: admin-only screen to see every parcel and move it to its next status.
+// AgentPanel: agent-only screen to see every parcel and move it to its next status.
 // It is loaded with React.lazy in App.jsx, so its code is only downloaded when needed.
 import { useEffect, useState } from "react";
 import api from "../api";
@@ -19,7 +19,7 @@ function AgentPanel() {
   const [message, setMessage] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
 
-  // Load all parcels (admin-only API)
+  // Load all parcels (agent-only API)
   useEffect(() => {
     const loadParcels = async () => {
       try {

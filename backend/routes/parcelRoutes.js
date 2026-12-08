@@ -24,16 +24,16 @@ router.post("/", authGuard, validateParcel, createParcel);
 // "/my" must come BEFORE "/:id", otherwise Express would treat "my" as an id.
 router.get("/my", authGuard, getMyParcels);
 
-// Admin: list every parcel (used by the Agent Panel)
-router.get("/", authGuard, authorize("admin"), getAllParcels);
+// Agent: list every parcel (used by the Agent Panel)
+router.get("/", authGuard, authorize("agent"), getAllParcels);
 
-// Owner or admin: see one parcel
+// Owner or agent: see one parcel
 router.get("/:id", authGuard, getParcelById);
 
 // Owner: cancel my parcel (only while it is "Booked")
 router.patch("/:id/cancel", authGuard, cancelParcel);
 
-// Admin: change a parcel's status
-router.patch("/:id/status", authGuard, authorize("admin"), validateStatus, updateParcelStatus);
+// Agent only: move a parcel one step forward (customers and admins get 403)
+router.patch("/:id/status", authGuard, authorize("agent"), validateStatus, updateParcelStatus);
 
 module.exports = router;

@@ -3,7 +3,8 @@ const Parcel = require("../models/Parcel");
 const {
   calculateCharge,
   generateTrackingId,
-  canChangeStatus,
+  isNextStatus,
+  canCancel,
   NEXT_STATUS,
 } = require("../utils/parcelHelpers");
 
@@ -55,7 +56,7 @@ const getMyParcels = async (req, res, next) => {
   }
 };
 
-// GET /api/v1/parcels (admin only) - every parcel, for the Agent Panel
+// GET /api/v1/parcels (agent only) - every parcel, for the Agent Panel
 const getAllParcels = async (req, res, next) => {
   try {
     // populate -> also send the customer's name and email instead of only their id
@@ -69,7 +70,7 @@ const getAllParcels = async (req, res, next) => {
 };
 
 // GET /api/v1/parcels/:id (protected) - one parcel.
-// A customer can only see their OWN parcel. An admin can see any parcel.
+// A customer can only see their OWN parcel. An agent can see any parcel.
 const getParcelById = async (req, res, next) => {
   try {
     const parcel = await Parcel.findById(req.params.id);
@@ -77,7 +78,7 @@ const getParcelById = async (req, res, next) => {
       return res.status(404).json({ message: "Parcel not found" });
     }
 
-    if (req.user.role !== "admin" && !isOwner(parcel, req.user)) {
+    if (req.user.role !== "agent" && !isOwner(parcel, req.user)) {
       return res.status(403).json({ message: "You can only view your own parcels" });
     }
 
@@ -101,7 +102,7 @@ const cancelParcel = async (req, res, next) => {
     }
 
     // 2. Status rule: cancelling is allowed only while the parcel is still "Booked"
-    if (!canChangeStatus(parcel.status, "Cancelled")) {
+    if (!canCancel(parcel.status)) {
       return res.status(400).json({
         message: `Parcel cannot be cancelled because it is already "${parcel.status}". Only Booked parcels can be cancelled.`,
       });
@@ -116,7 +117,7 @@ const cancelParcel = async (req, res, next) => {
   }
 };
 
-// PATCH /api/v1/parcels/:id/status (admin only) - move a parcel to its next status
+// PATCH /api/v1/parcels/:id/status (agent only) - move a parcel one step forward
 const updateParcelStatus = async (req, res, next) => {
   try {
     const { status } = req.body; // already checked by validateStatus
@@ -126,14 +127,20 @@ const updateParcelStatus = async (req, res, next) => {
       return res.status(404).json({ message: "Parcel not found" });
     }
 
+    // Cancelling is not an agent's job: only the owner can cancel (PATCH /:id/cancel)
+    if (status === "Cancelled") {
+      return res
+        .status(400)
+        .json({ message: "Agents cannot cancel parcels. Only the customer can cancel a Booked parcel." });
+    }
+
     // Status rule: only the next step is allowed (see utils/parcelHelpers.js)
-    if (!canChangeStatus(parcel.status, status)) {
-      const allowed = NEXT_STATUS[parcel.status];
+    if (!isNextStatus(parcel.status, status)) {
+      const next = NEXT_STATUS[parcel.status]; // undefined for Delivered / Cancelled
       return res.status(400).json({
-        message:
-          allowed.length === 0
-            ? `Parcel is already "${parcel.status}", its status cannot change any more`
-            : `Cannot change status from "${parcel.status}" to "${status}". Allowed: ${allowed.join(", ")}`,
+        message: next
+          ? `Cannot change status from "${parcel.status}" to "${status}". The next status must be "${next}".`
+          : `Parcel is already "${parcel.status}", its status cannot change any more`,
       });
     }
 

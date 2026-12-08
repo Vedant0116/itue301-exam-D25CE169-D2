@@ -26,27 +26,28 @@ const generateTrackingId = () => {
 // Every status a parcel can have
 const PARCEL_STATUSES = ["Booked", "In Transit", "Out for Delivery", "Delivered", "Cancelled"];
 
-// Which status can come next. A parcel moves forward one step at a time:
+// Rule 1 (agent): a parcel moves forward exactly ONE step at a time:
 //   Booked -> In Transit -> Out for Delivery -> Delivered
-// The customer can cancel ONLY while it is still "Booked".
-// "Delivered" and "Cancelled" are final: nothing can change after that.
+// This map says which status comes next. "Delivered" and "Cancelled" have no next step.
 const NEXT_STATUS = {
-  Booked: ["In Transit", "Cancelled"],
-  "In Transit": ["Out for Delivery"],
-  "Out for Delivery": ["Delivered"],
-  Delivered: [],
-  Cancelled: [],
+  Booked: "In Transit",
+  "In Transit": "Out for Delivery",
+  "Out for Delivery": "Delivered",
 };
 
-// true if a parcel is allowed to go from currentStatus to newStatus
-const canChangeStatus = (currentStatus, newStatus) => {
-  return NEXT_STATUS[currentStatus].includes(newStatus);
+// true if newStatus is exactly the next step after currentStatus
+const isNextStatus = (currentStatus, newStatus) => {
+  return NEXT_STATUS[currentStatus] === newStatus;
 };
+
+// Rule 2 (customer): the owner can cancel ONLY while the parcel is still "Booked"
+const canCancel = (currentStatus) => currentStatus === "Booked";
 
 module.exports = {
   calculateCharge,
   generateTrackingId,
   PARCEL_STATUSES,
   NEXT_STATUS,
-  canChangeStatus,
+  isNextStatus,
+  canCancel,
 };

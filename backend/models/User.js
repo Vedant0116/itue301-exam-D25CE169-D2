@@ -28,7 +28,7 @@ const userSchema = new mongoose.Schema(
     // "customer" for everyone who registers. "admin" is only created by the seed script.
     role: {
       type: String,
-      enum: ["customer", "admin"],
+      enum: ["customer", "agent", "admin"],
       default: "customer",
     },
   },

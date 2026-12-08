@@ -128,9 +128,9 @@ curl http://localhost:5000/api/v1/parcels/my \
 | PATCH  | `/api/v1/hubs/:id`    | any of `{ name, address, isOperational }` | Yes, **admin** only |
 
 - A hub has a `name` (unique), an `address` and `isOperational` (`true` = open, `false` = closed).
-- Run `npm run seed` in `backend/` to add 4 sample hubs (Vadodara Hub is non-operational) and an admin user:
-  **admin@swiftparcel.com / admin123**. Running it again resets the hubs.
-- Users have a `role`: everyone who registers is a `customer`. Only the seed script creates an `admin`, so nobody can make themselves an admin through the register form.
+- Run `npm run seed` in `backend/` to add 4 sample hubs (Vadodara Hub is non-operational), an admin user
+  **admin@swiftparcel.com / admin123** and an agent user **agent@swiftparcel.com / agent123**. Running it again resets the hubs.
+- Users have a `role`: `customer`, `agent` or `admin`. Everyone who registers is a `customer`. Only the seed script creates the `admin` and `agent`, so nobody can give themselves a higher role through the register form.
 
 ```bash
 # Log in as admin, copy the token, then close a hub
@@ -160,9 +160,10 @@ Booked -> In Transit -> Out for Delivery -> Delivered
    +-> Cancelled   (only while the parcel is still "Booked")
 ```
 
-- A parcel moves forward **one step at a time** (no skipping, no going back).
+- Only an **agent** changes the status, and it moves forward **exactly one step at a time** (no skipping, no going back). An agent cannot set `Cancelled`.
+- Only the **parcel owner** can cancel, and only while the parcel is `Booked`.
 - `Delivered` and `Cancelled` are final: the status cannot change after that.
-- The rules live in one place: `backend/utils/parcelHelpers.js` (`NEXT_STATUS`, `canChangeStatus`).
+- The rules live in one place: `backend/utils/parcelHelpers.js` (`NEXT_STATUS`, `isNextStatus`, `canCancel`).
 
 ### New parcel routes
 
@@ -171,9 +172,9 @@ All need `Authorization: Bearer <token>`.
 | Method | URL                             | Who            | What it does |
 | ------ | ------------------------------- | -------------- | ------------ |
 | PATCH  | `/api/v1/parcels/:id/cancel`    | Parcel owner   | Cancel the parcel (only while `Booked`) |
-| PATCH  | `/api/v1/parcels/:id/status`    | **Admin** only | Body `{ "status": "In Transit" }`. Must be the next allowed status |
-| GET    | `/api/v1/parcels`               | **Admin** only | Every parcel with the customer's name (used by the Agent Panel) |
-| GET    | `/api/v1/parcels/:id`           | Owner or admin | One parcel |
+| PATCH  | `/api/v1/parcels/:id/status`    | **Agent** only | Body `{ "status": "In Transit" }`. Must be exactly the next status |
+| GET    | `/api/v1/parcels`               | **Agent** only | Every parcel with the customer's name (used by the Agent Panel) |
+| GET    | `/api/v1/parcels/:id`           | Owner or agent | One parcel |
 
 Error responses (all `{ message }`):
 
@@ -181,7 +182,7 @@ Error responses (all `{ message }`):
 | ---- | ---- |
 | 400  | Invalid id, missing or unknown status, or the status rule is broken (e.g. cancelling a parcel that is already In Transit) |
 | 401  | No token, or token invalid/expired |
-| 403  | A customer touching another customer's parcel, or a non-admin calling an admin route |
+| 403  | A customer touching another customer's parcel, or a customer/admin calling an agent route |
 | 404  | No parcel with that id |
 
 ```bash
@@ -189,18 +190,18 @@ Error responses (all `{ message }`):
 curl -X PATCH http://localhost:5000/api/v1/parcels/PARCEL_ID/cancel \
   -H "Authorization: Bearer CUSTOMER_TOKEN"
 
-# Admin moves a parcel to the next status
+# Agent moves a parcel to the next status (log in as agent@swiftparcel.com / agent123)
 curl -X PATCH http://localhost:5000/api/v1/parcels/PARCEL_ID/status \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Authorization: Bearer AGENT_TOKEN" \
   -d '{"status":"In Transit"}'
 ```
 
 ### Frontend
 
-- **React Router** (`src/App.jsx`): `/login` (LoginPage), `/register` (RegisterPage), `/` (Home), `/book` (BookParcelPage), `/my-parcels` (MyParcelsPage), `/agent` (AgentPanel, admin only). Unknown URLs go to `/`.
-- **ProtectedRoute**: not logged in → `/login`. With `role="admin"`, a customer is sent back to `/`.
-- **Navbar**: shows the Agent Panel link only to admins.
+- **React Router** (`src/App.jsx`): `/login` (LoginPage), `/register` (RegisterPage), `/` (Home), `/book` (BookParcelPage), `/my-parcels` (MyParcelsPage), `/agent` (AgentPanel, agent only). Unknown URLs go to `/`.
+- **ProtectedRoute**: not logged in → `/login`. With `role="agent"`, anyone who is not an agent is sent back to `/`.
+- **Navbar**: shows the Agent Panel link only to agents.
 - **MyParcelsPage**: loads `GET /parcels/my` (token added by `api.js`), shows a spinner while loading and the error message if it fails, has a **status filter** dropdown, and a **Cancel Parcel** button on `Booked` parcels.
 - **AgentPanel** (`src/components/AgentPanel.jsx`): loaded with `React.lazy` + `Suspense`; the `Loader` spinner shows while its code downloads. Lists every parcel with a "Mark <next status>" button.
 - **BookParcelPage**: the charge is still calculated live in the render as you type.
