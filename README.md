@@ -412,7 +412,7 @@ Testing was done by hand with Postman/curl and the browser. There is no automate
 
 ## Screenshots
 
-Screenshots for the practical are in the report (`D25CE169_SetA_Report.pdf`).
+Screenshots of the Login page, the Home page after login and the Book Parcel page (₹675 charge for 20 kg express) are in section 10.2 of the report (`D25CE169_SetA_Report.pdf`).
 
 ## Submission
 
