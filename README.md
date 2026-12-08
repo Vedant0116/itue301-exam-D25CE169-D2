@@ -69,7 +69,7 @@ Agents and admins are stored in `customers` too; their `role` tells them apart.
 | `charge`          | Number   | required, calculated on the backend |
 | `status`          | String   | `Booked` \| `In Transit` \| `Out for Delivery` \| `Delivered` \| `Cancelled`, default `Booked` |
 
-The booking form also saves `sender` and `receiver` contact details (`{ name, phone, address }`).
+These are the only parcel fields. Customer details (name, email, phone) come from `customerId`, and hub details from `originHubId`, using Mongoose `populate`.
 
 Index: `parcelSchema.index({ customerId: 1, createdAt: -1 })` makes "my parcels, newest first" fast.
 
@@ -170,13 +170,12 @@ Both routes need `Authorization: Bearer <token>` of a **customer**. Agents and a
 
 | Method | URL                   | Body                                                      | What it does |
 | ------ | --------------------- | --------------------------------------------------------- | ------------ |
-| POST   | `/api/v1/parcels`     | `{ originHubId, destinationCity, weightKg, serviceType, sender, receiver }` | Book a parcel |
+| POST   | `/api/v1/parcels`     | `{ originHubId, destinationCity, weightKg, serviceType }` | Book a parcel |
 | GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first), with `originHubId` populated as `{ name, city }` |
 
 - `originHubId` is the `_id` of a hub from `GET /api/v1/hubs`. Missing or not a valid id → 400, no such hub → 404, non-operational hub → 400.
 - `destinationCity` is **required**: the city the parcel goes to. Missing or empty → 400.
 - `weightKg` is greater than 0 and at most 50. `serviceType` is `standard` or `express`.
-- `sender` and `receiver` are `{ name, phone, address }`; phone must be 10 digits.
 - **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weightKg`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
 - Every parcel gets a unique **tracking ID** like `SP1733650000000123` (`SP` + time in ms + 3 random digits). The backend checks the ID is not already used before saving.
 - New parcels start with status `Booked`.
@@ -196,7 +195,7 @@ curl http://localhost:5000/api/v1/hubs
 curl -X POST http://localhost:5000/api/v1/parcels \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer PASTE_TOKEN_HERE" \
-  -d '{"originHubId":"PASTE_HUB_ID","destinationCity":"Mumbai","weightKg":2,"serviceType":"standard","sender":{"name":"Asha","phone":"9876543210","address":"Pune"},"receiver":{"name":"Raj","phone":"9123456789","address":"Andheri, Mumbai"}}'
+  -d '{"originHubId":"PASTE_HUB_ID","destinationCity":"Mumbai","weightKg":2,"serviceType":"standard"}'
 
 # 4. See my parcels (originHubId shows the hub's name and city)
 curl http://localhost:5000/api/v1/parcels/my \
@@ -236,7 +235,7 @@ curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
 | `requestLogger.js` | Prints every request, e.g. `GET /api/v1/hubs 200 - 5 ms` |
 | `authGuard.js` | Checks the JWT (`Authorization: Bearer <token>`) and puts the user in `req.user`. 401 if missing, invalid or expired |
 | `authorize.js` | `authorize("agent")` lets only those roles through. 403 otherwise. Use after `authGuard` |
-| `validateParcel.js` | Checks the booking form (origin hub id, destination city, weightKg 0–50, service type, sender/receiver with 10-digit phones). 400 on bad input |
+| `validateParcel.js` | Checks the booking form (origin hub id, destination city, weightKg 0–50, service type). 400 on bad input |
 | `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key (email, hub name) → 409, invalid id → 400, broken JSON → 400, anything else → 500 |
 
 ## Cancel parcels, update status and Agent Panel

@@ -5,12 +5,6 @@ import { calculateCharge } from "../utils/charge";
 
 // Empty form values (used at the start)
 const emptyForm = {
-  senderName: "",
-  senderPhone: "",
-  senderAddress: "",
-  receiverName: "",
-  receiverPhone: "",
-  receiverAddress: "",
   originHubId: "",
   destinationCity: "",
   weightKg: "",
@@ -49,15 +43,8 @@ function BookParcelPage() {
 
   // Basic checks before we call the backend
   const validate = () => {
-    if (
-      !form.senderName || !form.senderPhone || !form.senderAddress ||
-      !form.receiverName || !form.receiverPhone || !form.receiverAddress ||
-      !form.originHubId || !form.destinationCity.trim() || !form.weightKg
-    ) {
+    if (!form.originHubId || !form.destinationCity.trim() || !form.weightKg) {
       return "Please fill in all the fields";
-    }
-    if (!/^[0-9]{10}$/.test(form.senderPhone) || !/^[0-9]{10}$/.test(form.receiverPhone)) {
-      return "Phone numbers must be exactly 10 digits";
     }
     if (Number(form.weightKg) <= 0) {
       return "Weight must be greater than 0";
@@ -87,8 +74,6 @@ function BookParcelPage() {
         destinationCity: form.destinationCity,
         weightKg: Number(form.weightKg),
         serviceType: form.serviceType,
-        sender: { name: form.senderName, phone: form.senderPhone, address: form.senderAddress },
-        receiver: { name: form.receiverName, phone: form.receiverPhone, address: form.receiverAddress },
       });
       const parcel = res.data.parcel;
       setSuccess(`Parcel booked! Tracking ID: ${parcel.trackingId}, Charge: ₹${parcel.charge}`);
@@ -111,22 +96,6 @@ function BookParcelPage() {
       )}
 
       <form onSubmit={handleSubmit}>
-        <h3>Sender</h3>
-        <label>Name</label>
-        <input name="senderName" value={form.senderName} onChange={handleChange} />
-        <label>Phone</label>
-        <input name="senderPhone" value={form.senderPhone} onChange={handleChange} />
-        <label>Address</label>
-        <input name="senderAddress" value={form.senderAddress} onChange={handleChange} />
-
-        <h3>Receiver</h3>
-        <label>Name</label>
-        <input name="receiverName" value={form.receiverName} onChange={handleChange} />
-        <label>Phone</label>
-        <input name="receiverPhone" value={form.receiverPhone} onChange={handleChange} />
-        <label>Address</label>
-        <input name="receiverAddress" value={form.receiverAddress} onChange={handleChange} />
-
         <h3>Parcel</h3>
         <label>Origin hub</label>
         <select name="originHubId" value={form.originHubId} onChange={handleChange} required>

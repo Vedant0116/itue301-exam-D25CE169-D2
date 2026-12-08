@@ -15,12 +15,6 @@ function ParcelCard({ parcel, onCancel, cancelling }) {
       </div>
 
       <p>
-        <b>From:</b> {parcel.sender.name} ({parcel.sender.phone}), {parcel.sender.address}
-      </p>
-      <p>
-        <b>To:</b> {parcel.receiver.name} ({parcel.receiver.phone}), {parcel.receiver.address}
-      </p>
-      <p>
         {/* originHubId is "populated" by the backend, so it has the hub's name and city */}
         <b>Origin hub:</b>{" "}
         {parcel.originHubId ? `${parcel.originHubId.name} (${parcel.originHubId.city})` : "-"}

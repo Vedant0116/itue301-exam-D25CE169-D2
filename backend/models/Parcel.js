@@ -1,21 +1,8 @@
 // Parcel model: how a booked parcel is stored in the "parcels" collection.
+// It has exactly the 8 fields from the exam (plus createdAt/updatedAt from timestamps).
+// Customer details come from customerId, hub details from originHubId (use populate).
 const mongoose = require("mongoose");
 const { PARCEL_STATUSES, MAX_WEIGHT_KG } = require("../utils/parcelHelpers");
-
-// Sender and receiver contact details (part of the booking form)
-const personSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true, trim: true },
-    phone: {
-      type: String,
-      required: true,
-      trim: true,
-      match: [/^[0-9]{10}$/, "Phone number must be exactly 10 digits"],
-    },
-    address: { type: String, required: true, trim: true },
-  },
-  { _id: false } // no separate id needed for sender/receiver
-);
 
 const parcelSchema = new mongoose.Schema(
   {
@@ -72,9 +59,6 @@ const parcelSchema = new mongoose.Schema(
       },
       default: "Booked",
     },
-    // Extra contact details from the booking form
-    sender: { type: personSchema, required: true },
-    receiver: { type: personSchema, required: true },
   },
   {
     timestamps: true, // adds createdAt and updatedAt automatically

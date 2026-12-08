@@ -19,7 +19,7 @@ const HUB_FIELDS = "name city";
 // POST /api/v1/parcels (protected) - book a new parcel
 const createParcel = async (req, res, next) => {
   try {
-    const { originHubId, destinationCity, weightKg, serviceType, sender, receiver } = req.body;
+    const { originHubId, destinationCity, weightKg, serviceType } = req.body;
 
     // 1. The input was already checked by the validateParcel middleware.
     //    Now check that the origin hub exists and is open.
@@ -52,8 +52,6 @@ const createParcel = async (req, res, next) => {
       weightKg: weightNumber,
       serviceType,
       charge,
-      sender: { name: sender.name, phone: sender.phone, address: sender.address },
-      receiver: { name: receiver.name, phone: receiver.phone, address: receiver.address },
     });
 
     // 5. Tell the listeners that a parcel was booked.
