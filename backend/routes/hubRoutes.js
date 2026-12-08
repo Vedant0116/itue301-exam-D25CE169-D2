@@ -9,7 +9,7 @@ const router = express.Router();
 // Anyone can see the list of hubs
 router.get("/", getHubs);
 
-// Only a logged-in admin can update a hub
-router.patch("/:id", authGuard, authorize("admin"), updateHub);
+// Only a logged-in agent can update a hub (as the exam asks)
+router.patch("/:id", authGuard, authorize("agent"), updateHub);
 
 module.exports = router;

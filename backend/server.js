@@ -9,6 +9,9 @@ const hubRoutes = require("./routes/hubRoutes");
 const requestLogger = require("./middleware/requestLogger");
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
+// Start listening for parcel events (just requiring the file registers the listener)
+require("./listeners/notificationListener");
+
 // Load variables from the .env file into process.env
 dotenv.config();
 

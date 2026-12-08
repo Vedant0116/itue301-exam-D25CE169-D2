@@ -18,6 +18,9 @@ backend/
   routes/           API route files
   controllers/      Logic for each route
   middleware/       requestLogger, authGuard, authorize, validateParcel, errors
+  utils/cache.js    Shared node-cache instance (hubs list, 60 s TTL)
+  events/           parcelEvents.js: custom EventEmitter (one shared instance)
+  listeners/        notificationListener.js: fake SMS on "parcel-booked"
   seed/seedHubs.js  Adds sample hubs and an admin user (npm run seed)
   server.js         Starts the Express server
   .env.example      Sample environment variables
@@ -90,6 +93,7 @@ Both routes need `Authorization: Bearer <token>` (from login or register).
 | GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first) |
 
 - `sender` and `receiver` are `{ name, phone, address }`; phone must be 10 digits.
+- `destinationCity` (optional) is the city the parcel goes to. If it is not sent, the receiver's address is used.
 - `weight` is in kg, greater than 0 and at most 50. `deliveryType` is `standard` or `express`.
 - **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weight`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
 - Every parcel gets a unique **tracking ID** like `SP1733650000000123` (`SP` + time in ms + 3 random digits). The backend checks the ID is not already used before saving.
@@ -107,7 +111,7 @@ curl -X POST http://localhost:5000/api/v1/auth/login \
 curl -X POST http://localhost:5000/api/v1/parcels \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer PASTE_TOKEN_HERE" \
-  -d '{"sender":{"name":"Asha","phone":"9876543210","address":"Pune"},"receiver":{"name":"Raj","phone":"9123456789","address":"Mumbai"},"weight":2,"deliveryType":"standard"}'
+  -d '{"sender":{"name":"Asha","phone":"9876543210","address":"Pune"},"receiver":{"name":"Raj","phone":"9123456789","address":"Andheri, Mumbai"},"destinationCity":"Mumbai","weight":2,"deliveryType":"standard"}'
 
 # 3. See my parcels
 curl http://localhost:5000/api/v1/parcels/my \
@@ -125,7 +129,7 @@ curl http://localhost:5000/api/v1/parcels/my \
 | Method | URL                   | Body                                    | Auth needed |
 | ------ | --------------------- | --------------------------------------- | ----------- |
 | GET    | `/api/v1/hubs`        | none                                    | No          |
-| PATCH  | `/api/v1/hubs/:id`    | any of `{ name, address, isOperational }` | Yes, **admin** only |
+| PATCH  | `/api/v1/hubs/:id`    | any of `{ name, address, isOperational }` | Yes, **agent** only |
 
 - A hub has a `name` (unique), an `address` and `isOperational` (`true` = open, `false` = closed).
 - Run `npm run seed` in `backend/` to add 4 sample hubs (Vadodara Hub is non-operational), an admin user
@@ -133,10 +137,10 @@ curl http://localhost:5000/api/v1/parcels/my \
 - Users have a `role`: `customer`, `agent` or `admin`. Everyone who registers is a `customer`. Only the seed script creates the `admin` and `agent`, so nobody can give themselves a higher role through the register form.
 
 ```bash
-# Log in as admin, copy the token, then close a hub
+# Log in as agent@swiftparcel.com / agent123, copy the token, then close a hub
 curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer PASTE_ADMIN_TOKEN" \
+  -H "Authorization: Bearer PASTE_AGENT_TOKEN" \
   -d '{"isOperational":false}'
 ```
 
@@ -146,7 +150,7 @@ curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
 | ---- | ------------ |
 | `requestLogger.js` | Prints every request, e.g. `GET /api/v1/hubs 200 - 5 ms` |
 | `authGuard.js` | Checks the JWT (`Authorization: Bearer <token>`) and puts the user in `req.user`. 401 if missing, invalid or expired |
-| `authorize.js` | `authorize("admin")` lets only those roles through. 403 otherwise. Use after `authGuard` |
+| `authorize.js` | `authorize("agent")` lets only those roles through. 403 otherwise. Use after `authGuard` |
 | `validateParcel.js` | Checks the booking form (names, 10-digit phones, weight 0–50 kg, delivery type). 400 on bad input |
 | `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key → 400, invalid id → 400, broken JSON → 400, anything else → 500 |
 
@@ -205,3 +209,55 @@ curl -X PATCH http://localhost:5000/api/v1/parcels/PARCEL_ID/status \
 - **MyParcelsPage**: loads `GET /parcels/my` (token added by `api.js`), shows a spinner while loading and the error message if it fails, has a **status filter** dropdown, and a **Cancel Parcel** button on `Booked` parcels.
 - **AgentPanel** (`src/components/AgentPanel.jsx`): loaded with `React.lazy` + `Suspense`; the `Loader` spinner shows while its code downloads. Lists every parcel with a "Mark <next status>" button.
 - **BookParcelPage**: the charge is still calculated live in the render as you type.
+
+## Caching and booking notifications
+
+### In-memory cache for `GET /api/v1/hubs`
+
+- `backend/utils/cache.js` creates one **node-cache** instance with `stdTTL: 60`, so the hub list is kept for exactly **60 seconds**.
+- First request (or after 60 s): hubs are read from MongoDB, saved in the cache, and the response has header **`X-Cache: MISS`**.
+- Next requests within 60 s: hubs come straight from the cache, header **`X-Cache: HIT`**.
+- When an **agent** updates a hub (`PATCH /api/v1/hubs/:id`), the cached list is deleted, so the **next GET is a `MISS`** and shows the new data.
+- Note: `npm run seed` runs in a separate process and cannot clear the server's cache. After seeding, restart the server or wait 60 s.
+
+### Event-driven notification after booking
+
+- `backend/events/parcelEvents.js`: a class `ParcelEvents extends EventEmitter`; the file exports **one shared instance**.
+- After a parcel is saved in `POST /api/v1/parcels`, the controller emits **`parcel-booked`** with `{ trackingId, destinationCity, customerEmail }`.
+- `backend/listeners/notificationListener.js` (loaded once in `server.js`) handles the event: it logs `[NOTIFY] start <time>`, waits **2 seconds** to simulate sending an SMS, then logs `[NOTIFY] done <time>`.
+- The listener is wrapped in `try/catch`, so an error only prints `[NOTIFY] failed ...` and never crashes the server.
+- The API does **not** wait for the SMS: the `201` response is sent right away, and `[NOTIFY] done` appears about 2 seconds later.
+
+Example terminal output:
+
+```
+[NOTIFY] start 2026-12-08T10:00:00.010Z - parcel SP1796... to Mumbai, customer asha@test.com
+[2026-12-08T10:00:00.011Z] POST /api/v1/parcels 201 - 7 ms
+[NOTIFY] done 2026-12-08T10:00:02.012Z - SMS sent for parcel SP1796...
+```
+
+### Response times (measured with Postman)
+
+Send `GET http://localhost:5000/api/v1/hubs` and read the time Postman shows. To get a fresh MISS, restart the server, wait 60 s, or update a hub as an agent.
+
+| Request | X-Cache | Response time (ms) |
+| ------- | ------- | ------------------ |
+| 1       | MISS    | ___                |
+| 2       | MISS    | ___                |
+| 3       | MISS    | ___                |
+| **Average MISS** |  | **___**          |
+| 1       | HIT     | ___                |
+| 2       | HIT     | ___                |
+| 3       | HIT     | ___                |
+| **Average HIT**  |  | **___**          |
+
+### Why is a cache HIT faster?
+
+On a MISS the server has to send a query to MongoDB, wait for the database to find and return the hubs, and turn them into objects. On a HIT the hub list is already in the server's own memory (RAM), so it is returned straight away with no database trip and no network wait.
+
+### Scaling analysis (3 backend instances)
+
+With 3 backend instances behind a load balancer, each one has its **own** node-cache and its **own** EventEmitter.
+If an agent's PATCH reaches instance 1, only instance 1 clears its cache; instances 2 and 3 keep serving the old hub list (stale data) for up to 60 s.
+An EventEmitter event also stays inside the one process that emitted it, so if that instance crashes or restarts, its pending notifications are lost and other instances cannot pick up the work.
+A shared **Redis** cache gives all instances the same data and one place to invalidate, and a shared **queue** (Redis/BullMQ, RabbitMQ) stores notification jobs safely so any instance can process them and retry on failure.
