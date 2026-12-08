@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
 const connectDB = require("./config/db");
+const authRoutes = require("./routes/authRoutes");
 
 // Load variables from the .env file into process.env
 dotenv.config();
@@ -21,7 +22,10 @@ app.get("/", (req, res) => {
   res.json({ message: "SwiftParcel API is running" });
 });
 
-// Routes (auth, bookings, tracking) will be added here in later steps
+// Routes
+app.use("/api/v1/auth", authRoutes);
+
+// Parcel booking and tracking routes will be added here in later steps
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
