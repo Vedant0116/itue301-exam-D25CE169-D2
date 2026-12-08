@@ -22,7 +22,7 @@ const userResponse = (user) => ({
 });
 
 // POST /api/v1/auth/register
-const registerUser = async (req, res) => {
+const registerUser = async (req, res, next) => {
   try {
     const { name, email, phone, password } = req.body || {};
 
@@ -64,13 +64,12 @@ const registerUser = async (req, res) => {
       user: userResponse(user),
     });
   } catch (error) {
-    console.error("Register error:", error.message);
-    res.status(500).json({ message: "Server error, please try again later" });
+    next(error); // send the error to errorHandler
   }
 };
 
 // POST /api/v1/auth/login
-const loginUser = async (req, res) => {
+const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
 
@@ -95,8 +94,7 @@ const loginUser = async (req, res) => {
       user: userResponse(user),
     });
   } catch (error) {
-    console.error("Login error:", error.message);
-    res.status(500).json({ message: "Server error, please try again later" });
+    next(error); // send the error to errorHandler
   }
 };
 
