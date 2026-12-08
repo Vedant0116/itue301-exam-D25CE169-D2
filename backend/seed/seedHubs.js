@@ -10,10 +10,10 @@ const Customer = require("../models/Customer");
 dotenv.config();
 
 const hubs = [
-  { name: "Ahmedabad Central Hub", address: "Ashram Road, Ahmedabad, Gujarat", isOperational: true },
-  { name: "Anand Hub", address: "Station Road, Anand, Gujarat", isOperational: true },
-  { name: "Surat Hub", address: "Ring Road, Surat, Gujarat", isOperational: true },
-  { name: "Vadodara Hub", address: "Alkapuri, Vadodara, Gujarat", isOperational: false }, // closed hub
+  { name: "Ahmedabad Central Hub", city: "Ahmedabad", pincode: "380009", isOperational: true },
+  { name: "Anand Hub", city: "Anand", pincode: "388001", isOperational: true },
+  { name: "Surat Hub", city: "Surat", pincode: "395003", isOperational: true },
+  { name: "Vadodara Hub", city: "Vadodara", pincode: "390007", isOperational: false }, // closed hub
 ];
 
 // Admin account

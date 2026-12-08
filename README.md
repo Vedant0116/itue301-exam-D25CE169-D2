@@ -31,16 +31,47 @@ frontend/
   .env.example      Backend API URL
 ```
 
-## MongoDB collections
+## MongoDB collections and schemas
 
-| Collection  | Model      | Main fields |
-| ----------- | ---------- | ----------- |
-| `customers` | `Customer` | name, email (unique), phone, password (bcrypt hash), role: `customer` \| `agent` \| `admin` |
-| `parcels`   | `Parcel`   | customerId (ref Customer), sender, receiver, destinationCity, weight, deliveryType, charge, trackingId (unique), status |
-| `hubs`      | `Hub`      | name (unique), address, isOperational |
+All three schemas use `{ timestamps: true }`, so every document also has `createdAt` and `updatedAt`.
 
-- Parcel has the compound index `{ customerId: 1, createdAt: -1 }`, so "my parcels, newest first" is fast.
-- Agents and admins are stored in `customers` too; their `role` tells them apart.
+### `customers` (model `Customer`)
+
+| Field      | Type   | Rules |
+| ---------- | ------ | ----- |
+| `name`     | String | required |
+| `email`    | String | required, unique, lowercase, valid email format |
+| `password` | String | required, saved only as a bcrypt hash |
+| `phone`    | String | required, exactly 10 digits |
+| `role`     | String | `customer` \| `agent` \| `admin`, default `customer` |
+
+Agents and admins are stored in `customers` too; their `role` tells them apart.
+
+### `hubs` (model `Hub`)
+
+| Field           | Type    | Rules |
+| --------------- | ------- | ----- |
+| `name`          | String  | required, unique |
+| `city`          | String  | required |
+| `pincode`       | String  | required, exactly 6 digits |
+| `isOperational` | Boolean | default `true` (`false` = closed hub) |
+
+### `parcels` (model `Parcel`)
+
+| Field             | Type     | Rules |
+| ----------------- | -------- | ----- |
+| `trackingId`      | String   | required, unique (e.g. `SP1733650000000123`) |
+| `customerId`      | ObjectId | required, ref `Customer` |
+| `originHubId`     | ObjectId | required, ref `Hub` (must exist and be operational when booking) |
+| `destinationCity` | String   | required |
+| `weightKg`        | Number   | required, 0.1 to 50 |
+| `serviceType`     | String   | required, `standard` \| `express` |
+| `charge`          | Number   | required, calculated on the backend |
+| `status`          | String   | `Booked` \| `In Transit` \| `Out for Delivery` \| `Delivered` \| `Cancelled`, default `Booked` |
+
+The booking form also saves `sender` and `receiver` contact details (`{ name, phone, address }`).
+
+Index: `parcelSchema.index({ customerId: 1, createdAt: -1 })` makes "my parcels, newest first" fast.
 
 ## How to run
 
@@ -97,7 +128,7 @@ npm run build          # optional: production build check
 1. Open http://localhost:5173, register a customer, book a parcel, open My Parcels.
 2. Log out, log in as the agent, open Agent Panel and move the parcel to its next status.
 
-> Upgrading an old database: earlier versions saved accounts in `users` and the parcel owner as `customer`.
+> Upgrading an old database: earlier versions used other collection and field names (`users`, `customer`, `weight`, `deliveryType`, hub `address`).
 > Drop the old database (or use a new name in `MONGO_URI`), run `npm run seed` and register again.
 
 ## Authentication (customer register and login)
@@ -139,13 +170,14 @@ Both routes need `Authorization: Bearer <token>` of a **customer**. Agents and a
 
 | Method | URL                   | Body                                                      | What it does |
 | ------ | --------------------- | --------------------------------------------------------- | ------------ |
-| POST   | `/api/v1/parcels`     | `{ sender, receiver, destinationCity, weight, deliveryType }` | Book a parcel |
-| GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first) |
+| POST   | `/api/v1/parcels`     | `{ originHubId, destinationCity, weightKg, serviceType, sender, receiver }` | Book a parcel |
+| GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first), with `originHubId` populated as `{ name, city }` |
 
-- `sender` and `receiver` are `{ name, phone, address }`; phone must be 10 digits.
+- `originHubId` is the `_id` of a hub from `GET /api/v1/hubs`. Missing or not a valid id → 400, no such hub → 404, non-operational hub → 400.
 - `destinationCity` is **required**: the city the parcel goes to. Missing or empty → 400.
-- `weight` is in kg, greater than 0 and at most 50. `deliveryType` is `standard` or `express`.
-- **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weight`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
+- `weightKg` is greater than 0 and at most 50. `serviceType` is `standard` or `express`.
+- `sender` and `receiver` are `{ name, phone, address }`; phone must be 10 digits.
+- **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weightKg`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
 - Every parcel gets a unique **tracking ID** like `SP1733650000000123` (`SP` + time in ms + 3 random digits). The backend checks the ID is not already used before saving.
 - New parcels start with status `Booked`.
 
@@ -157,20 +189,23 @@ curl -X POST http://localhost:5000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"asha@test.com","password":"secret1"}'
 
-# 2. Book a parcel (2 kg standard = ₹90)
+# 2. Copy a hub "_id" (an operational one) from the hub list
+curl http://localhost:5000/api/v1/hubs
+
+# 3. Book a parcel (2 kg standard = ₹90)
 curl -X POST http://localhost:5000/api/v1/parcels \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer PASTE_TOKEN_HERE" \
-  -d '{"sender":{"name":"Asha","phone":"9876543210","address":"Pune"},"receiver":{"name":"Raj","phone":"9123456789","address":"Andheri, Mumbai"},"destinationCity":"Mumbai","weight":2,"deliveryType":"standard"}'
+  -d '{"originHubId":"PASTE_HUB_ID","destinationCity":"Mumbai","weightKg":2,"serviceType":"standard","sender":{"name":"Asha","phone":"9876543210","address":"Pune"},"receiver":{"name":"Raj","phone":"9123456789","address":"Andheri, Mumbai"}}'
 
-# 3. See my parcels
+# 4. See my parcels (originHubId shows the hub's name and city)
 curl http://localhost:5000/api/v1/parcels/my \
   -H "Authorization: Bearer PASTE_TOKEN_HERE"
 ```
 
 ### Frontend pages
 
-- `/book` – **BookParcelPage**: controlled form; the delivery charge updates live as you change weight or delivery type.
+- `/book` – **BookParcelPage**: controlled form with an **Origin hub** dropdown (operational hubs from `GET /hubs`); the delivery charge updates live as you change weight or service type.
 - `/my-parcels` – **MyParcelsPage**: shows your parcels using the reusable **ParcelCard** component.
 - `src/api.js` adds the saved token to every request automatically.
 
@@ -179,9 +214,9 @@ curl http://localhost:5000/api/v1/parcels/my \
 | Method | URL                   | Body                                    | Auth needed |
 | ------ | --------------------- | --------------------------------------- | ----------- |
 | GET    | `/api/v1/hubs`        | none                                    | No          |
-| PATCH  | `/api/v1/hubs/:id`    | any of `{ name, address, isOperational }` | Yes, **agent** only |
+| PATCH  | `/api/v1/hubs/:id`    | any of `{ name, city, pincode, isOperational }` | Yes, **agent** only |
 
-- A hub has a `name` (unique), an `address` and `isOperational` (`true` = open, `false` = closed).
+- A hub has a `name` (unique), a `city`, a 6-digit `pincode` and `isOperational` (`true` = open, `false` = closed).
 - Run `npm run seed` in `backend/` to add 4 sample hubs (Vadodara Hub is non-operational), an admin
   **admin@swiftparcel.com / admin123** and an agent user **agent@swiftparcel.com / agent123**. Running it again resets the hubs.
 - Accounts (collection `customers`) have a `role`: `customer`, `agent` or `admin`. Everyone who registers is a `customer`. Only the seed script creates the `admin` and `agent`, so nobody can give themselves a higher role through the register form.
@@ -201,7 +236,7 @@ curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
 | `requestLogger.js` | Prints every request, e.g. `GET /api/v1/hubs 200 - 5 ms` |
 | `authGuard.js` | Checks the JWT (`Authorization: Bearer <token>`) and puts the user in `req.user`. 401 if missing, invalid or expired |
 | `authorize.js` | `authorize("agent")` lets only those roles through. 403 otherwise. Use after `authGuard` |
-| `validateParcel.js` | Checks the booking form (names, 10-digit phones, destination city, weight 0–50 kg, delivery type). 400 on bad input |
+| `validateParcel.js` | Checks the booking form (origin hub id, destination city, weightKg 0–50, service type, sender/receiver with 10-digit phones). 400 on bad input |
 | `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key (email, hub name) → 409, invalid id → 400, broken JSON → 400, anything else → 500 |
 
 ## Cancel parcels, update status and Agent Panel
@@ -227,7 +262,7 @@ All need `Authorization: Bearer <token>`.
 | ------ | ------------------------------- | -------------- | ------------ |
 | PATCH  | `/api/v1/parcels/:id/cancel`    | Parcel owner   | Cancel the parcel (only while `Booked`) |
 | PATCH  | `/api/v1/parcels/:id/status`    | **Agent** only | Body `{ "status": "In Transit" }`. Must be exactly the next status |
-| GET    | `/api/v1/parcels`               | **Agent** only | Every parcel with the customer's name (used by the Agent Panel) |
+| GET    | `/api/v1/parcels`               | **Agent** only | Every parcel with the customer's name and origin hub (used by the Agent Panel) |
 | GET    | `/api/v1/parcels/:id`           | Owner or agent | One parcel |
 
 Error responses (all `{ message }`):

@@ -3,11 +3,12 @@
 const BASE_CHARGE = 50; // ₹50 for every parcel
 const PER_KG_CHARGE = 20; // ₹20 for each kg
 const EXPRESS_MULTIPLIER = 1.5; // express costs 1.5 times more
+const MAX_WEIGHT_KG = 50; // heaviest parcel we accept
 
-// Charge = (50 + 20 x weight), x 1.5 for express, then rounded
-const calculateCharge = (weight, deliveryType) => {
-  let charge = BASE_CHARGE + PER_KG_CHARGE * weight;
-  if (deliveryType === "express") {
+// Charge = (50 + 20 x weightKg), x 1.5 for express, then rounded
+const calculateCharge = (weightKg, serviceType) => {
+  let charge = BASE_CHARGE + PER_KG_CHARGE * weightKg;
+  if (serviceType === "express") {
     charge = charge * EXPRESS_MULTIPLIER;
   }
   return Math.round(charge);
@@ -45,6 +46,7 @@ const canCancel = (currentStatus) => currentStatus === "Booked";
 
 module.exports = {
   calculateCharge,
+  MAX_WEIGHT_KG,
   generateTrackingId,
   PARCEL_STATUSES,
   NEXT_STATUS,

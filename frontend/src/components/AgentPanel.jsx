@@ -72,6 +72,7 @@ function AgentPanel() {
             <tr>
               <th>Tracking ID</th>
               <th>Customer</th>
+              <th>Origin hub</th>
               <th>Destination city</th>
               <th>Status</th>
               <th>Action</th>
@@ -84,6 +85,7 @@ function AgentPanel() {
                 <tr key={parcel._id}>
                   <td>{parcel.trackingId}</td>
                   <td>{parcel.customerId?.name || "-"}</td>
+                  <td>{parcel.originHubId?.name || "-"}</td>
                   <td>{parcel.destinationCity}</td>
                   <td>{parcel.status}</td>
                   <td>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api";
 import { calculateCharge } from "../utils/charge";
@@ -11,9 +11,10 @@ const emptyForm = {
   receiverName: "",
   receiverPhone: "",
   receiverAddress: "",
+  originHubId: "",
   destinationCity: "",
-  weight: "",
-  deliveryType: "standard",
+  weightKg: "",
+  serviceType: "standard",
 };
 
 function BookParcelPage() {
@@ -22,9 +23,24 @@ function BookParcelPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hubs, setHubs] = useState([]); // operational hubs for the "Origin hub" dropdown
 
-  // Recalculated on every render, so it updates live when weight or delivery type changes
-  const charge = calculateCharge(form.weight, form.deliveryType);
+  // Load the hubs once when the page opens (GET /api/v1/hubs).
+  // Only operational hubs can be chosen, because the backend rejects closed hubs.
+  useEffect(() => {
+    const loadHubs = async () => {
+      try {
+        const res = await api.get("/hubs");
+        setHubs(res.data.hubs.filter((hub) => hub.isOperational));
+      } catch (err) {
+        setError(err.response?.data?.message || "Could not load hubs. Is the backend running?");
+      }
+    };
+    loadHubs();
+  }, []);
+
+  // Recalculated on every render, so it updates live when weight or service type changes
+  const charge = calculateCharge(form.weightKg, form.serviceType);
 
   // Updates the matching field when the user types
   const handleChange = (e) => {
@@ -36,17 +52,17 @@ function BookParcelPage() {
     if (
       !form.senderName || !form.senderPhone || !form.senderAddress ||
       !form.receiverName || !form.receiverPhone || !form.receiverAddress ||
-      !form.destinationCity.trim() || !form.weight
+      !form.originHubId || !form.destinationCity.trim() || !form.weightKg
     ) {
       return "Please fill in all the fields";
     }
     if (!/^[0-9]{10}$/.test(form.senderPhone) || !/^[0-9]{10}$/.test(form.receiverPhone)) {
       return "Phone numbers must be exactly 10 digits";
     }
-    if (Number(form.weight) <= 0) {
+    if (Number(form.weightKg) <= 0) {
       return "Weight must be greater than 0";
     }
-    if (Number(form.weight) > 50) {
+    if (Number(form.weightKg) > 50) {
       return "Weight cannot be more than 50 kg";
     }
     return "";
@@ -67,11 +83,12 @@ function BookParcelPage() {
     try {
       // We do NOT send the charge. The backend calculates it.
       const res = await api.post("/parcels", {
+        originHubId: form.originHubId,
+        destinationCity: form.destinationCity,
+        weightKg: Number(form.weightKg),
+        serviceType: form.serviceType,
         sender: { name: form.senderName, phone: form.senderPhone, address: form.senderAddress },
         receiver: { name: form.receiverName, phone: form.receiverPhone, address: form.receiverAddress },
-        destinationCity: form.destinationCity,
-        weight: Number(form.weight),
-        deliveryType: form.deliveryType,
       });
       const parcel = res.data.parcel;
       setSuccess(`Parcel booked! Tracking ID: ${parcel.trackingId}, Charge: ₹${parcel.charge}`);
@@ -109,22 +126,31 @@ function BookParcelPage() {
         <input name="receiverPhone" value={form.receiverPhone} onChange={handleChange} />
         <label>Address</label>
         <input name="receiverAddress" value={form.receiverAddress} onChange={handleChange} />
-        <label>Destination city</label>
-        <input name="destinationCity" value={form.destinationCity} onChange={handleChange} required />
 
         <h3>Parcel</h3>
+        <label>Origin hub</label>
+        <select name="originHubId" value={form.originHubId} onChange={handleChange} required>
+          <option value="">-- Choose a hub --</option>
+          {hubs.map((hub) => (
+            <option key={hub._id} value={hub._id}>
+              {hub.name} ({hub.city})
+            </option>
+          ))}
+        </select>
+        <label>Destination city</label>
+        <input name="destinationCity" value={form.destinationCity} onChange={handleChange} required />
         <label>Weight (kg)</label>
         <input
           type="number"
-          name="weight"
+          name="weightKg"
           min="0.1"
           max="50"
           step="0.1"
-          value={form.weight}
+          value={form.weightKg}
           onChange={handleChange}
         />
-        <label>Delivery type</label>
-        <select name="deliveryType" value={form.deliveryType} onChange={handleChange}>
+        <label>Service type</label>
+        <select name="serviceType" value={form.serviceType} onChange={handleChange}>
           <option value="standard">Standard</option>
           <option value="express">Express (1.5x)</option>
         </select>
