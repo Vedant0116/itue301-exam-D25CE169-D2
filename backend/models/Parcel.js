@@ -1,5 +1,6 @@
 // Parcel model: how a booked parcel is stored in MongoDB.
 const mongoose = require("mongoose");
+const { PARCEL_STATUSES } = require("../utils/parcelHelpers");
 
 // Sender and receiver have the same fields, so we define them once
 const personSchema = new mongoose.Schema(
@@ -43,7 +44,7 @@ const parcelSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["Booked", "In Transit", "Out for Delivery", "Delivered"],
+      enum: PARCEL_STATUSES, // Booked, In Transit, Out for Delivery, Delivered, Cancelled
       default: "Booked",
     },
   },

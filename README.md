@@ -149,3 +149,58 @@ curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
 | `authorize.js` | `authorize("admin")` lets only those roles through. 403 otherwise. Use after `authGuard` |
 | `validateParcel.js` | Checks the booking form (names, 10-digit phones, weight 0–50 kg, delivery type). 400 on bad input |
 | `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key → 400, invalid id → 400, broken JSON → 400, anything else → 500 |
+
+## Cancel parcels, update status and Agent Panel
+
+### Parcel status rules
+
+```
+Booked -> In Transit -> Out for Delivery -> Delivered
+   |
+   +-> Cancelled   (only while the parcel is still "Booked")
+```
+
+- A parcel moves forward **one step at a time** (no skipping, no going back).
+- `Delivered` and `Cancelled` are final: the status cannot change after that.
+- The rules live in one place: `backend/utils/parcelHelpers.js` (`NEXT_STATUS`, `canChangeStatus`).
+
+### New parcel routes
+
+All need `Authorization: Bearer <token>`.
+
+| Method | URL                             | Who            | What it does |
+| ------ | ------------------------------- | -------------- | ------------ |
+| PATCH  | `/api/v1/parcels/:id/cancel`    | Parcel owner   | Cancel the parcel (only while `Booked`) |
+| PATCH  | `/api/v1/parcels/:id/status`    | **Admin** only | Body `{ "status": "In Transit" }`. Must be the next allowed status |
+| GET    | `/api/v1/parcels`               | **Admin** only | Every parcel with the customer's name (used by the Agent Panel) |
+| GET    | `/api/v1/parcels/:id`           | Owner or admin | One parcel |
+
+Error responses (all `{ message }`):
+
+| Code | When |
+| ---- | ---- |
+| 400  | Invalid id, missing or unknown status, or the status rule is broken (e.g. cancelling a parcel that is already In Transit) |
+| 401  | No token, or token invalid/expired |
+| 403  | A customer touching another customer's parcel, or a non-admin calling an admin route |
+| 404  | No parcel with that id |
+
+```bash
+# Customer cancels their own parcel
+curl -X PATCH http://localhost:5000/api/v1/parcels/PARCEL_ID/cancel \
+  -H "Authorization: Bearer CUSTOMER_TOKEN"
+
+# Admin moves a parcel to the next status
+curl -X PATCH http://localhost:5000/api/v1/parcels/PARCEL_ID/status \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -d '{"status":"In Transit"}'
+```
+
+### Frontend
+
+- **React Router** (`src/App.jsx`): `/login` (LoginPage), `/register` (RegisterPage), `/` (Home), `/book` (BookParcelPage), `/my-parcels` (MyParcelsPage), `/agent` (AgentPanel, admin only). Unknown URLs go to `/`.
+- **ProtectedRoute**: not logged in → `/login`. With `role="admin"`, a customer is sent back to `/`.
+- **Navbar**: shows the Agent Panel link only to admins.
+- **MyParcelsPage**: loads `GET /parcels/my` (token added by `api.js`), shows a spinner while loading and the error message if it fails, has a **status filter** dropdown, and a **Cancel Parcel** button on `Booked` parcels.
+- **AgentPanel** (`src/components/AgentPanel.jsx`): loaded with `React.lazy` + `Suspense`; the `Loader` spinner shows while its code downloads. Lists every parcel with a "Mark <next status>" button.
+- **BookParcelPage**: the charge is still calculated live in the render as you type.
