@@ -89,11 +89,11 @@ Both routes need `Authorization: Bearer <token>` (from login or register).
 
 | Method | URL                   | Body                                                      | What it does |
 | ------ | --------------------- | --------------------------------------------------------- | ------------ |
-| POST   | `/api/v1/parcels`     | `{ sender, receiver, weight, deliveryType }`              | Book a parcel |
+| POST   | `/api/v1/parcels`     | `{ sender, receiver, destinationCity, weight, deliveryType }` | Book a parcel |
 | GET    | `/api/v1/parcels/my`  | none                                                      | List only the logged-in customer's parcels (newest first) |
 
 - `sender` and `receiver` are `{ name, phone, address }`; phone must be 10 digits.
-- `destinationCity` (optional) is the city the parcel goes to. If it is not sent, the receiver's address is used.
+- `destinationCity` is **required**: the city the parcel goes to. Missing or empty → 400.
 - `weight` is in kg, greater than 0 and at most 50. `deliveryType` is `standard` or `express`.
 - **Charge is calculated on the backend** (`backend/utils/parcelHelpers.js`): `₹50 + ₹20 × weight`, multiplied by `1.5` for express, then rounded. Any charge sent by the browser is ignored.
 - Every parcel gets a unique **tracking ID** like `SP1733650000000123` (`SP` + time in ms + 3 random digits). The backend checks the ID is not already used before saving.
@@ -151,7 +151,7 @@ curl -X PATCH http://localhost:5000/api/v1/hubs/PASTE_HUB_ID \
 | `requestLogger.js` | Prints every request, e.g. `GET /api/v1/hubs 200 - 5 ms` |
 | `authGuard.js` | Checks the JWT (`Authorization: Bearer <token>`) and puts the user in `req.user`. 401 if missing, invalid or expired |
 | `authorize.js` | `authorize("agent")` lets only those roles through. 403 otherwise. Use after `authGuard` |
-| `validateParcel.js` | Checks the booking form (names, 10-digit phones, weight 0–50 kg, delivery type). 400 on bad input |
+| `validateParcel.js` | Checks the booking form (names, 10-digit phones, destination city, weight 0–50 kg, delivery type). 400 on bad input |
 | `errorMiddleware.js` | `notFound` sends 404 for unknown URLs. `errorHandler` turns every error into `{ message }`: Mongoose validation error → 400, duplicate key → 400, invalid id → 400, broken JSON → 400, anything else → 500 |
 
 ## Cancel parcels, update status and Agent Panel

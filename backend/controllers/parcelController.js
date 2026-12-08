@@ -34,8 +34,7 @@ const createParcel = async (req, res, next) => {
       customer: req.user._id,
       sender: { name: sender.name, phone: sender.phone, address: sender.address },
       receiver: { name: receiver.name, phone: receiver.phone, address: receiver.address },
-      // If no city is sent, use the receiver's address instead
-      destinationCity: destinationCity || receiver.address,
+      destinationCity: destinationCity.trim(),
       weight: weightNumber,
       deliveryType,
       charge,

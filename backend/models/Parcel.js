@@ -23,7 +23,7 @@ const parcelSchema = new mongoose.Schema(
     sender: { type: personSchema, required: true },
     receiver: { type: personSchema, required: true },
     // City the parcel is going to (used in the booking notification)
-    destinationCity: { type: String, trim: true },
+    destinationCity: { type: String, required: true, trim: true },
     weight: {
       type: Number,
       required: true,

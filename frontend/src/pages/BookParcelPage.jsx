@@ -36,7 +36,7 @@ function BookParcelPage() {
     if (
       !form.senderName || !form.senderPhone || !form.senderAddress ||
       !form.receiverName || !form.receiverPhone || !form.receiverAddress ||
-      !form.destinationCity || !form.weight
+      !form.destinationCity.trim() || !form.weight
     ) {
       return "Please fill in all the fields";
     }
@@ -110,7 +110,7 @@ function BookParcelPage() {
         <label>Address</label>
         <input name="receiverAddress" value={form.receiverAddress} onChange={handleChange} />
         <label>Destination city</label>
-        <input name="destinationCity" value={form.destinationCity} onChange={handleChange} />
+        <input name="destinationCity" value={form.destinationCity} onChange={handleChange} required />
 
         <h3>Parcel</h3>
         <label>Weight (kg)</label>

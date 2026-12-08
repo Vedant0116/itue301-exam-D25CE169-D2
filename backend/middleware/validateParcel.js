@@ -15,13 +15,18 @@ const validatePerson = (person, label) => {
 };
 
 const validateParcel = (req, res, next) => {
-  const { sender, receiver, weight, deliveryType } = req.body || {};
+  const { sender, receiver, weight, deliveryType, destinationCity } = req.body || {};
 
   const senderError = validatePerson(sender, "sender");
   if (senderError) return res.status(400).json({ message: senderError });
 
   const receiverError = validatePerson(receiver, "receiver");
   if (receiverError) return res.status(400).json({ message: receiverError });
+
+  // destinationCity is required and cannot be empty or only spaces
+  if (typeof destinationCity !== "string" || destinationCity.trim() === "") {
+    return res.status(400).json({ message: "Please enter the destination city" });
+  }
 
   const weightNumber = Number(weight);
   if (!weight || isNaN(weightNumber) || weightNumber <= 0) {
